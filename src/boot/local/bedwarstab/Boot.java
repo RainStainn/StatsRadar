@@ -84,7 +84,7 @@ public final class Boot {
             bridgeJar = new JarFile(root.resolve("dist/bridge.jar").toFile());
             instrumentation.appendToBootstrapClassLoaderSearch(bridgeJar);
             try {
-                if (Class.forName("local.bedwarstab.bridge.Bridge", false, null).getField("API_VERSION").getInt(null) != 8)
+                if (Class.forName("local.bedwarstab.bridge.Bridge", false, null).getField("API_VERSION").getInt(null) != 9)
                     throw new NoSuchFieldException("bridge version");
             } catch (ReflectiveOperationException e) { throw new IllegalStateException("Old bridge loaded; restart Minecraft", e); }
             // Keep ASM and Gson isolated from Minecraft's older dependencies.

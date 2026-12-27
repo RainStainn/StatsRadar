@@ -192,42 +192,6 @@ public final class CoreTest {
             byte[] minecraft = game.getInputStream(game.getJarEntry("ave.class")).readAllBytes();
             TickTransformer tick = new TickTransformer();
             check(tick.patch(minecraft) != null && tick.changed.get() == 1, "installed client tick matches auto /who hook");
-            byte[] nameRenderer = game.getInputStream(game.getJarEntry("biv.class")).readAllBytes();
-            NameTagTransformer nameTag = new NameTagTransformer(); byte[] named = nameTag.patch(nameRenderer);
-            check(named != null && nameTag.changed.get() == 1, "Badlion visible nametag text renderer matches hook");
-            final int[] nameTagCalls = {0};
-            new ClassReader(named).accept(new ClassVisitor(Opcodes.ASM9) {
-                public MethodVisitor visitMethod(int access, String name, String desc, String signature, String[] exceptions) {
-                    return new MethodVisitor(Opcodes.ASM9) {
-                        public void visitMethodInsn(int opcode, String owner, String name, String desc, boolean itf) {
-                            if (owner.equals("local/bedwarstab/bridge/Bridge") && name.equals("nameTag")) nameTagCalls[0]++;
-                        }
-                    };
-                }
-            }, 0);
-            check(nameTagCalls[0] == 1, "stats callback follows the visible foreground nametag text");
-            byte[] badlionRenderer = game.getInputStream(game.getJarEntry("bln.class")).readAllBytes();
-            NameTagTransformer playerTag = new NameTagTransformer(); byte[] playerTagBytes = playerTag.patch(badlionRenderer);
-            check(playerTagBytes != null && playerTag.changed.get() == 1, "Badlion player-name method matches fallback hook");
-            byte[] renderManager = game.getInputStream(game.getJarEntry("biu.class")).readAllBytes();
-            NameTagTransformer managerTag = new NameTagTransformer(); byte[] managerBytes = managerTag.patch(renderManager);
-            check(managerBytes != null && managerTag.changed.get() == 1, "Badlion RenderManager matches fallback hook");
-            byte[] entityRenderer = game.getInputStream(game.getJarEntry("bfk.class")).readAllBytes();
-            NameTagTransformer worldTag = new NameTagTransformer(); byte[] worldBytes = worldTag.patch(entityRenderer);
-            check(worldBytes != null && worldTag.changed.get() == 1, "installed world render pass matches nametag hook");
-            final int[] worldCalls = {0};
-            new ClassReader(worldBytes).accept(new ClassVisitor(Opcodes.ASM9) {
-                public MethodVisitor visitMethod(int access, String name, String desc, String signature, String[] exceptions) {
-                    return new MethodVisitor(Opcodes.ASM9) {
-                        public void visitMethodInsn(int opcode, String owner, String name, String desc, boolean itf) {
-                            if (owner.equals("local/bedwarstab/bridge/Bridge") && name.equals("worldNameTags") && desc.equals("(F)V")) worldCalls[0]++;
-                        }
-                    };
-                }
-            }, 0);
-            check(worldCalls[0] == 1, "world pass calls the nametag renderer exactly once per pass");
-            check(worldTag.classStates.get("bfk").equals("offered=1,patched=1,last=patched"), "per-class nametag hook state is recorded");
-            check(worldTag.patch(game.getInputStream(game.getJarEntry("ave.class")).readAllBytes()) == null, "unrelated classes are not given a world hook");
         }
         check(Prestige.format(7).equals("§7[7✫]") && Prestige.format(99).equals("§7[99✫]"), "stars 0-99 light grey");
         check(Prestige.format(150).equals("§f[150✫]") && Prestige.format(999).equals("§5[999✫]"), "stars below 1000 use one prestige colour");

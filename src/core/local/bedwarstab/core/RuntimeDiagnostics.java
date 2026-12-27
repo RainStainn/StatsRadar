@@ -43,13 +43,6 @@ final class RuntimeDiagnostics implements AutoCloseable {
         p.setProperty("nametag.rows", Long.toString(Bridge.nametagRows.get()));
         p.setProperty("nametag.state", Bridge.nametagState);
         p.setProperty("nametag.outcome", Agent.nametagOutcome);
-        p.setProperty("nametag.transformedClasses", Integer.toString(Agent.nameTagTransformerChanged()));
-        Agent.nameTagClassStates().forEach((name, state) -> p.setProperty("nametag.class." + name, state));
-        p.setProperty("worldtag.calls", Long.toString(Bridge.worldNametagCalls.get()));
-        p.setProperty("worldtag.rows", Long.toString(Bridge.worldNametagRows.get()));
-        p.setProperty("worldtag.state", Bridge.worldNametagState);
-        p.setProperty("worldtag.outcome", Agent.worldNameTagOutcome());
-        p.setProperty("worldtag.playerRenderer", Agent.worldNameTagRenderer());
         p.setProperty("app.build", Agent.buildId);
         p.setProperty("chat.calls", Long.toString(Bridge.chatCalls.get()));
         p.setProperty("bridge.failure", Bridge.lastFailure);

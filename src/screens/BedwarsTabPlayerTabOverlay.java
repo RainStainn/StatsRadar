@@ -7,6 +7,20 @@ public final class BedwarsTabPlayerTabOverlay extends awh {
     private final ave minecraft;
     private static final int ROW = 13, GAP = 12, PAD = 6;
     public BedwarsTabPlayerTabOverlay(ave minecraft, avo hud) { super(minecraft, hud); this.minecraft = minecraft; }
+    private BedwarsTabNametags nametags;
+    private boolean nametagsFailed;
+    /** The game calls this once per frame while it draws the HUD, whether or not the Tab key is held. */
+    public void a(boolean visible) {
+        super.a(visible);
+        if (nametagsFailed) return;
+        try {
+            if (nametags == null) nametags = new BedwarsTabNametags(minecraft);
+            nametags.draw();
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+            nametagsFailed = true; Bridge.nametagState = "error:" + failure.getClass().getSimpleName();
+            Bridge.lastFailure = "nametag: " + failure.getClass().getName();
+        }
+    }
     public String a(bdc player) {
         String original;
         Bridge.beginOriginalTabName();

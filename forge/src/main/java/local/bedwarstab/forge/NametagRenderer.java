@@ -13,11 +13,13 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.ReflectionHelper;
 
 /**
- * Draws stars and FKDR as an extra line below a player's normal nametag, without changing the nametag itself.
+ * Draws stars and FKDR as an extra line above a player's normal nametag, without changing the nametag itself.
  * Uses Minecraft's own visibility rule (canRenderName), so invisible players and hidden team names never get a
  * line: the mod must not reveal anything the game hides.
  */
 final class NametagRenderer {
+    /** Height of one nametag line: 9 pixels * 1.15 at Minecraft's label scale. */
+    private static final double LINE = 9 * 1.15d * 0.02666667d;
     private final ModStats stats;
     private final ModSettings settings;
     private final HypixelGuard guard;
@@ -43,8 +45,10 @@ final class NametagRenderer {
             if (!(Boolean) canRenderName.invoke(event.renderer, player)) return;
             String line = stats.nametagLine(id);
             if (line == null || line.isEmpty()) return;
-            // 0.25 blocks below the name, the same spacing as the Badlion version.
-            renderLivingLabel.invoke(event.renderer, player, line, event.x, event.y - 0.25d, event.z, 64);
+            // Up close, Minecraft moves the name up one line to show a score (such as health) below it.
+            Entity viewer = event.renderer.getRenderManager().livingPlayer;
+            boolean score = viewer != null && player.getDistanceSqToEntity(viewer) < 100d && player.getWorldScoreboard().getObjectiveInDisplaySlot(2) != null;
+            renderLivingLabel.invoke(event.renderer, player, line, event.x, event.y + (score ? 2 : 1) * LINE, event.z, 64);
         } catch (ReflectiveOperationException | RuntimeException e) {
             StatsRadarMod.LOG.debug("Nametag line skipped: {}", e.getClass().getSimpleName());
         }

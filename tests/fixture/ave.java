@@ -4,7 +4,13 @@ public class ave {
     public bde serverData = new bde();
     public bde D() { return serverData; }
     public bdb f = new bdb();
-    public biu renderManager;
+    public pk viewer;
+    public pk ac() { return viewer; }
+    public int d = 854, e = 480;
+    public avh t = new avh();
+    public bfk o = new bfk();
+    private avl timer = new avl();
+    public biu renderManager = new biu();
     public biu af() { return renderManager; }
     public bew h = new bew();
     public avo q = new avo();

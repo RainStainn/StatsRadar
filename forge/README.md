@@ -5,7 +5,7 @@ StatsRadar as a regular Forge mod: Bed Wars stats right inside Minecraft, withou
 ## Features
 
 - **Tab list:** stats table with stars in Hypixel prestige colours, FKDR, BBLR, WLR, wins, finals, beds, tags from five blacklists in one column and HP
-- **Nametags:** stars and FKDR as an extra line under other players' names. It follows Minecraft's own visibility rules, so there is no line for invisible players or hidden team names.
+- **Nametags:** stars and FKDR as an extra line above other players' names. It follows Minecraft's own visibility rules, so there is no line for invisible players or hidden team names.
 - **Auto `/who`** when a Bed Wars round starts
 - **Chat notice** for strong opponents (by default over 400 stars or FKDR above 5; both limits can be changed in `/config`) for nicked players and for players blacklisted for cheating
 - **`/statsbw <player>`** shows any player's Bed Wars stats and blacklist tags in your chat

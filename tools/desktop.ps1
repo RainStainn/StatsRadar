@@ -25,11 +25,11 @@ foreach ($jar in @('agent.jar','bridge.jar','core.jar','screens.jar')) {
 }
 Write-Output "In-game part from $(Split-Path $release -Leaf) embedded."
 
-Push-Location (Join-Path $projectRoot 'desktop\src-tauri')
-try {
-    & cargo test --quiet
-    if ($LASTEXITCODE -ne 0) { throw 'Rust tests failed' }
-} finally { Pop-Location }
+# The tests use the debug profile and the installer the release profile, so both can compile side by side.
+$testLog = Join-Path $projectRoot 'build\rust-tests'
+New-Item -ItemType Directory -Path (Split-Path $testLog -Parent) -Force | Out-Null
+$rustTests = Start-Process -FilePath (Join-Path $cargoBin 'cargo.exe') -ArgumentList 'test --quiet' -WorkingDirectory (Join-Path $projectRoot 'desktop\src-tauri') -NoNewWindow -PassThru -RedirectStandardOutput "$testLog.out" -RedirectStandardError "$testLog.err"
+$null = $rustTests.Handle # keeps the exit code readable after the process has ended
 
 Push-Location (Join-Path $projectRoot 'desktop')
 try {
@@ -39,7 +39,13 @@ try {
     $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ''
     try { & npx tauri build } finally { Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY, Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD -ErrorAction SilentlyContinue }
     if ($LASTEXITCODE -ne 0) { throw 'Tauri build failed' }
-} finally { Pop-Location }
+} finally {
+    Pop-Location
+    $rustTests.WaitForExit()
+    Get-Content -LiteralPath "$testLog.out" -Encoding UTF8
+}
+# Nothing reaches publish\ unless the tests passed.
+if ($rustTests.ExitCode -ne 0) { Get-Content -LiteralPath "$testLog.err" -Encoding UTF8; throw 'Rust tests failed' }
 
 $nsis = Join-Path $projectRoot 'desktop\src-tauri\target\release\bundle\nsis'
 $setupName = "StatsRadar_${version}_x64-setup.exe"

@@ -14,39 +14,56 @@ $testSources = @(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'tests') -Fi
 $cp = "$(Join-Path $testRoot 'dist\core.jar');$(Join-Path $testRoot 'dist\bridge.jar');$(Join-Path $testRoot 'dist\agent.jar');$(Join-Path $testRoot 'dist\launcher.jar');$(Join-Path $testRoot 'dist\screens.jar')"
 & $javac -encoding UTF-8 --release 17 -cp $cp -d (Join-Path $testRoot 'classes') @testSources
 if ($LASTEXITCODE -ne 0) { throw 'Test compilation failed' }
-& $java -cp "$(Join-Path $testRoot 'classes');$cp" local.bedwarstab.core.CoreTest "$env:APPDATA\Badlion Client\Data\1.8.9.jar" $testRoot
-if ($LASTEXITCODE -ne 0) { throw 'Core tests failed' }
-& $java -cp "$(Join-Path $testRoot 'classes');$cp" TableRenderTest $testRoot
-if ($LASTEXITCODE -ne 0) { throw 'Table rendering tests failed' }
-& $java -cp "$(Join-Path $testRoot 'classes');$cp" local.bedwarstab.AttachDiagnosticsTest $testRoot
-if ($LASTEXITCODE -ne 0) { throw 'Attach diagnostics tests failed' }
-& $java -cp "$(Join-Path $testRoot 'classes');$cp" local.bedwarstab.PortableStartupTest $testRoot
-if ($LASTEXITCODE -ne 0) { throw 'Portable startup tests failed' }
-& $java -cp "$(Join-Path $testRoot 'classes');$cp" local.bedwarstab.core.WorkerTest $testRoot
-if ($LASTEXITCODE -ne 0) { throw 'Worker tests failed' }
-& $java -cp "$(Join-Path $testRoot 'classes');$cp" local.bedwarstab.core.AutoWhoTest
-if ($LASTEXITCODE -ne 0) { throw 'Auto /who state tests failed' }
-& $java -cp "$(Join-Path $testRoot 'classes');$cp" local.bedwarstab.core.AutoWhoAlertTest $testRoot
-if ($LASTEXITCODE -ne 0) { throw 'In-game alert tests failed' }
-& $java -cp "$(Join-Path $testRoot 'classes');$cp" local.bedwarstab.SettingsConcurrencyTest $testRoot
-if ($LASTEXITCODE -ne 0) { throw 'Settings concurrency tests failed' }
 @('Manifest-Version: 1.0','Premain-Class: TestAgent','Can-Retransform-Classes: true','') | Set-Content -LiteralPath (Join-Path $testRoot 'test.mf') -Encoding ascii
 & $jar --create --file (Join-Path $testRoot 'test-agent.jar') --manifest (Join-Path $testRoot 'test.mf') -C (Join-Path $testRoot 'classes') TestAgent.class
 if ($LASTEXITCODE -ne 0) { throw 'Test agent packaging failed' }
-& $java "-javaagent:$(Join-Path $testRoot 'test-agent.jar')" -cp "$(Join-Path $testRoot 'classes');$(Join-Path $testRoot 'dist\agent.jar')" IntegrationTest $testRoot
-if ($LASTEXITCODE -ne 0) { throw 'Instrumentation test failed' }
-& $java "-javaagent:$(Join-Path $testRoot 'test-agent.jar')" -cp "$(Join-Path $testRoot 'classes');$(Join-Path $testRoot 'dist\agent.jar');$(Join-Path $env:APPDATA 'Badlion Client\Data\OptiFine_1.8.9_HD_U_M5.jar')" DirectIntegrationTest $testRoot
-if ($LASTEXITCODE -ne 0) { throw 'Direct game integration test failed' }
+
+# Every test is its own JVM with its own data folder and uses no network port, so they can run side by side.
+$classes = Join-Path $testRoot 'classes'
+$agentJar = Join-Path $testRoot 'dist\agent.jar'
+$testAgent = "-javaagent:$(Join-Path $testRoot 'test-agent.jar')"
+$optifine = Join-Path $env:APPDATA 'Badlion Client\Data\OptiFine_1.8.9_HD_U_M5.jar'
+$all = "$classes;$cp"
+$startup = Get-BedwarsStartupOption $testRoot
+# Same entry as the app's "always start Badlion with StatsRadar" setting, in an ordinary Java program.
+$autostart = '"-Dbedwarstab.manualActivation=true" "-Dbedwarstab.autostart=true" "-javaagent:' + $agentJar + '=' + $testRoot + '"'
+$tests = @(
+    @{ Name = 'Worker tests'; Arguments = @('-cp', $all, 'local.bedwarstab.core.WorkerTest', $testRoot) }
+    @{ Name = 'Direct game integration test'; Arguments = @($testAgent, '-cp', "$classes;$agentJar;$optifine", 'DirectIntegrationTest', $testRoot) }
+    @{ Name = 'In-game alert tests'; Arguments = @('-cp', $all, 'local.bedwarstab.core.AutoWhoAlertTest', $testRoot) }
+    @{ Name = 'Instrumentation test'; Arguments = @($testAgent, '-cp', "$classes;$agentJar", 'IntegrationTest', $testRoot) }
+    @{ Name = 'Startup agent test'; Options = $startup; Arguments = @('-XX:+DisableAttachMechanism', "-Dbedwarstab.dataDir=$(Join-Path $testRoot 'startup-state')", '-cp', $classes, 'StartupTest', $testRoot) }
+    @{ Name = 'Manual app startup test'; Options = $startup; Arguments = @('-XX:+DisableAttachMechanism', '-Dbedwarstab.manualActivation=true', "-Dbedwarstab.dataDir=$(Join-Path $testRoot 'manual-state')", '-cp', "$classes;$agentJar", 'ManualStartupTest', $testRoot) }
+    @{ Name = 'Core tests'; Arguments = @('-cp', $all, 'local.bedwarstab.core.CoreTest', "$env:APPDATA\Badlion Client\Data\1.8.9.jar", $testRoot) }
+    @{ Name = 'Table rendering tests'; Arguments = @('-cp', $all, 'TableRenderTest', $testRoot) }
+    @{ Name = 'Attach diagnostics tests'; Arguments = @('-cp', $all, 'local.bedwarstab.AttachDiagnosticsTest', $testRoot) }
+    @{ Name = 'Portable startup tests'; Arguments = @('-cp', $all, 'local.bedwarstab.PortableStartupTest', $testRoot) }
+    @{ Name = 'Auto /who state tests'; Arguments = @('-cp', $all, 'local.bedwarstab.core.AutoWhoTest') }
+    @{ Name = 'Settings concurrency tests'; Arguments = @('-cp', $all, 'local.bedwarstab.SettingsConcurrencyTest', $testRoot) }
+    @{ Name = 'Account-wide start option test'; Options = $autostart; Arguments = @("-Dbedwarstab.dataDir=$(Join-Path $testRoot 'autostart-state')", '-cp', $classes, 'AutostartIgnoreTest') }
+)
 $previousOptions = $env:JAVA_TOOL_OPTIONS
+$failed = @(); $running = @(); $number = 0
 try {
-    $env:JAVA_TOOL_OPTIONS = Get-BedwarsStartupOption $testRoot
-    & $java '-XX:+DisableAttachMechanism' "-Dbedwarstab.dataDir=$(Join-Path $testRoot 'startup-state')" -cp (Join-Path $testRoot 'classes') StartupTest $testRoot
-    if ($LASTEXITCODE -ne 0) { throw 'Startup agent test failed' }
-    & $java '-XX:+DisableAttachMechanism' '-Dbedwarstab.manualActivation=true' "-Dbedwarstab.dataDir=$(Join-Path $testRoot 'manual-state')" -cp "$(Join-Path $testRoot 'classes');$(Join-Path $testRoot 'dist\agent.jar')" ManualStartupTest $testRoot
-    if ($LASTEXITCODE -ne 0) { throw 'Manual app startup test failed' }
-    # Same entry as the app's "always start Badlion with StatsRadar" setting, in an ordinary Java program.
-    $env:JAVA_TOOL_OPTIONS = '"-Dbedwarstab.manualActivation=true" "-Dbedwarstab.autostart=true" "-javaagent:' + (Join-Path $testRoot 'dist\agent.jar') + '=' + $testRoot + '"'
-    & $java "-Dbedwarstab.dataDir=$(Join-Path $testRoot 'autostart-state')" -cp (Join-Path $testRoot 'classes') AutostartIgnoreTest
-    if ($LASTEXITCODE -ne 0) { throw 'Account-wide start option affected another Java program' }
-} finally { $env:JAVA_TOOL_OPTIONS = $previousOptions }
+    foreach ($test in $tests) {
+        # At most four at once: several tests measure time and must not wait for a free processor.
+        while (@($running | Where-Object { !$_.Process.HasExited }).Count -ge 4) { Start-Sleep -Milliseconds 100 }
+        $env:JAVA_TOOL_OPTIONS = $test.Options
+        $log = Join-Path $testRoot ('result-' + (++$number))
+        $quoted = ($test.Arguments | ForEach-Object { '"' + $_ + '"' }) -join ' '
+        $process = Start-Process -FilePath $java -ArgumentList $quoted -NoNewWindow -PassThru -RedirectStandardOutput "$log.out" -RedirectStandardError "$log.err"
+        $null = $process.Handle # keeps the exit code readable after the process has ended
+        $running += @{ Name = $test.Name; Process = $process; Log = $log }
+    }
+} finally {
+    $env:JAVA_TOOL_OPTIONS = $previousOptions
+    foreach ($entry in $running) {
+        $entry.Process.WaitForExit()
+        Get-Content -LiteralPath "$($entry.Log).out" -Encoding UTF8
+        if ($entry.Process.ExitCode -ne 0) { $failed += $entry.Name; Get-Content -LiteralPath "$($entry.Log).err" -Encoding UTF8 }
+    }
+}
+if ($failed.Count) { throw "Failed: $($failed -join ', ')" }
+if ($running.Count -ne $tests.Count) { throw 'Not every test was started' }
+Write-Output "$($running.Count) test programs passed."
 Write-Output 'All tests passed. These tests do not inject into Badlion or use real API keys.'

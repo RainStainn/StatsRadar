@@ -21,5 +21,11 @@ public class avn {
         avp.graphics.drawString(text.replaceAll("§.", ""), x, y + 8);
         return a(text);
     }
+    public record Label(String text, double x, double y, double scale, int color) { }
+    public static final java.util.List<Label> labels = new java.util.ArrayList<>();
+    public int a(String text, float x, float y, int color, boolean shadow) {
+        java.awt.geom.AffineTransform t = avp.graphics.getTransform();
+        labels.add(new Label(text, t.getTranslateX(), t.getTranslateY(), t.getScaleX(), color)); return a(text);
+    }
     public int a(String text, int x, int y, int color) { return text.length(); }
 }

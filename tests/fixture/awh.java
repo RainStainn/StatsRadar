@@ -6,6 +6,8 @@ public class awh extends avp {
     public String header = "original header";
     public awh() { }
     public awh(ave minecraft, avo hud) { }
+    public int frames;
+    public void a(boolean visible) { frames++; }
     public String a(bdc player) { if (player == null) return "null"; return player.a().getName(); }
     public void a(int width, auo scoreboard, auk objective) { vanillaRenders++; }
 }
