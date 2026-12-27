@@ -8,7 +8,7 @@ import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.util.BlockPos;
 
-/** /statsbw NAME (stats and tags) and /check NAME (what each blacklist says) in the chat. Handled locally, never sent to the server. */
+/** /statsbw, /check and /denick lookups in the chat. Handled locally, never sent to the server. */
 final class LookupCommand extends CommandBase {
     private final String name;
     private final MatchWatcher watcher;

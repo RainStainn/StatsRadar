@@ -42,6 +42,7 @@ public final class StatsRadarMod {
                 MinecraftForge.EVENT_BUS.register(watcher);
                 ClientCommandHandler.instance.registerCommand(new LookupCommand("statsbw", watcher));
                 ClientCommandHandler.instance.registerCommand(new LookupCommand("check", watcher));
+                ClientCommandHandler.instance.registerCommand(new LookupCommand("denick", watcher));
             });
             MinecraftForge.EVENT_BUS.register(this);
             ClientCommandHandler.instance.registerCommand(new StatsRadarCommand(settings, () -> openConfig = true));

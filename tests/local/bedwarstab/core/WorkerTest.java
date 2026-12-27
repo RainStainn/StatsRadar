@@ -98,6 +98,7 @@ public class WorkerTest {
         cheatCheck(root.getParent());
         quotaPacing();
         allLists(root.getParent());
+        denickApis(root.getParent());
         fullLobbyLoadsFast(root.getParent());
         System.out.println("PASS: " + checks + " worker lifecycle, cache and provider recovery checks (fake transport; no network)");
     }
@@ -148,6 +149,7 @@ public class WorkerTest {
         check(StatsLookup.nameIn("/statsbw Notch").equals("Notch") && StatsLookup.nameIn("  /StatsBW   a_1 ").equals("a_1"), "command with a name");
         for (String wrong : new String[]{"/statsbw", "/statsbw two names", "/statsbw ../x", "/statsbw seventeen_letters"}) check(StatsLookup.nameIn(wrong).isEmpty(), "usage: " + wrong);
         check(StatsLookup.nameIn("/Check Notch").equals("Notch") && StatsLookup.commandIn(" /CHECK x").equals("/check") && StatsLookup.nameIn("/check").isEmpty(), "/check with a name");
+        check(StatsLookup.nameIn("/denick SomeNick").equals("SomeNick") && StatsLookup.commandIn("/DENICK SomeNick").equals("/denick"), "/denick with a name");
         for (String other : new String[]{"/checkx Notch", "check Notch", "/statsbwx Notch", "hi /statsbw Notch", "", "/stats Notch"}) check(StatsLookup.nameIn(other) == null, "ordinary chat untouched: " + other);
         Path root = Files.createTempDirectory(base, "lookup-");
         Properties p = new Properties(); p.setProperty("hypixelKey", "h-key"); p.setProperty("urchinKey", "u-key"); p.setProperty("xadiaKey", "x-key");
@@ -190,6 +192,34 @@ public class WorkerTest {
             lookup.start(StatsLookup.STATS, "Slow", SECOND, "§b"); check(lookup.poll().isEmpty(), "nothing is printed while loading");
             clock.addAndGet(StatsLookup.TIMEOUT_MILLIS); lines = lookup.poll();
             check(lines.size() == 2 && lines.get(0).contains("in time") && lines.get(1).contains("no answer in time"), "a slow answer is reported, never as clean: " + lines);
+        }
+    }
+    /** Both documented nick databases use their own key header and return a verified real UUID. */
+    static void denickApis(Path base) throws Exception {
+        Path root = Files.createTempDirectory(base, "denick-");
+        Properties p = new Properties(); p.setProperty("hypixelKey", "hypixel-test-key"); p.setProperty("denickerKey", "denicker-test-key"); p.setProperty("trickApiKey", "trick-test-key");
+        p.setProperty("useVega", "false"); p.setProperty("useCaramel", "false"); DisplaySettings.write(root, p);
+        AtomicInteger denicker = new AtomicInteger(), trick = new AtomicInteger();
+        StatsService.Transport transport = (url, header, key) -> {
+            if (url.equals("https://denicker.dpdns.org/nick?nick=SomeNick&sources=any")) {
+                denicker.incrementAndGet(); check(header.equals("x-api-key") && key.equals("denicker-test-key"), "Denicker key stays in its documented header");
+                return reply(200, "{\"success\":true,\"nicks\":[{\"nick\":\"SomeNick\",\"username\":\"RealName\",\"uuid\":\"" + FIRST.toString().replace("-", "") + "\"}]}");
+            }
+            if (url.equals("https://trickapi.duckdns.org/api/findnickVIP?search=SomeNick&limit=1")) {
+                trick.incrementAndGet(); check(header.equals("API-Key") && key.equals("trick-test-key"), "TrickAPI key stays in its documented header");
+                return reply(200, "{\"success\":true,\"data\":[{\"nick\":\"SomeNick\",\"realIGN\":\"RealName\",\"uuid\":\"" + FIRST.toString().replace("-", "") + "\"}]}");
+            }
+            if (url.startsWith("https://api.hypixel.net/v2/player?uuid=")) return reply(200, PLAYER);
+            throw new AssertionError("Unexpected denick request: " + url);
+        };
+        try (StatsService service = new StatsService(root, transport, System::currentTimeMillis, false)) {
+            StatsLookup lookup = new StatsLookup(service);
+            lookup.start(StatsLookup.DENICK, "SomeNick", null, "§f");
+            List<String> lines = finish(lookup, service);
+            String plain = lines.get(0).replaceAll("§.", "");
+            check(plain.contains("Nick SomeNick → real player RealName") && plain.contains("0✫") && plain.contains("4.00 FKDR"), "/denick reports the nick, real name, stars and FKDR: " + plain);
+            check(denicker.get() == 1 && trick.get() == 1, "both services are checked");
+            check(StatsService.credentialCount() == 6 && service.credentialLabel(4).contains("Denicker") && service.credentialLabel(5).contains("TrickAPI"), "both API keys appear in config labels");
         }
     }
     /** /check: one line per blacklist and a result that never claims more than the lists say. */
@@ -250,7 +280,7 @@ public class WorkerTest {
             service.tableCells(FIRST, column); service.pump();
             String cell = service.tableCells(FIRST, column)[0].replaceAll("§.", "");
             check(asked.size() == 5 && cell.equals("CHEAT W?V? SNIPER W?C?"), "five lists in one cell: " + cell + " " + asked);
-            check(StatsService.credentialCount() == 4 && service.credentialLabel(3).contains("Watcher") && service.listLabel(3).equals("Vega (V): §aON"), "public lists have a switch but no key field");
+            check(StatsService.credentialCount() == 6 && service.credentialLabel(3).contains("Watcher") && service.listLabel(3).equals("Vega (V): §aON"), "public lists have a switch but no key field");
             asked.clear(); service.toggleList(3); service.toggleList(4); clock.addAndGet(301000); service.tableCells(FIRST, column); service.pump();
             check(asked.size() == 3 && !asked.contains("api.bordic.xyz") && !asked.contains("foo.aurevelle.men"), "public lists can be switched off: " + asked);
         }

@@ -96,7 +96,7 @@ final class MatchWatcher {
         }
     }
 
-    /** "/statsbw NAME" or "/check NAME"; the answer is printed by a later tick. */
+    /** "/statsbw NAME", "/check NAME" or "/denick NAME"; the answer is printed by a later tick. */
     void lookup(String command, String name) {
         UUID online = null; String color = "§f", shown = name;
         if (mc.getNetHandler() != null) for (NetworkPlayerInfo info : mc.getNetHandler().getPlayerInfoMap()) {

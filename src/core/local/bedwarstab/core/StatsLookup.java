@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
  * the game thread and never wait; the name lookup runs in the background. Java 8 compatible: shared with the Forge mod.
  */
 final class StatsLookup {
-    static final String STATS = "/statsbw", CHECK = "/check";
+    static final String STATS = "/statsbw", CHECK = "/check", DENICK = "/denick";
     static String usage(String command) { return StatsService.CHAT_PREFIX + "§7Usage: §f" + command + " <player name>"; }
     /** After this time the answer is shown with whatever has arrived. */
     static final long TIMEOUT_MILLIS = 15000;
@@ -30,7 +30,7 @@ final class StatsLookup {
     /** The command a chat text starts with, or null for another command or ordinary chat. */
     static String commandIn(String text) {
         String first = text == null ? "" : text.trim().split("\\s+")[0];
-        return first.equalsIgnoreCase(STATS) ? STATS : first.equalsIgnoreCase(CHECK) ? CHECK : null;
+        return first.equalsIgnoreCase(STATS) ? STATS : first.equalsIgnoreCase(CHECK) ? CHECK : first.equalsIgnoreCase(DENICK) ? DENICK : null;
     }
     /** The typed name, "" when it is missing or impossible, null when the text is another command or ordinary chat. */
     static String nameIn(String text) {
@@ -42,18 +42,31 @@ final class StatsLookup {
     /** online: the player's UUID when they are in the Tab list (nicked players have no version-4 UUID), else null. */
     void start(String command, String name, UUID online, String color) {
         if (name == null || !NAME.matcher(name).matches()) { ready.add(usage(command)); return; }
-        if (online != null && online.version() != 4 && online.version() != 2) {
+        if (!command.equals(DENICK) && online != null && online.version() != 4 && online.version() != 2) {
             ready.add(StatsService.CHAT_PREFIX + color + name + " §7is §enicked§7" + (command.equals(CHECK) ? ", so the blacklists cannot be asked." : ".")); return;
         }
         for (Running other : running) if (other.command.equals(command) && other.typed.equalsIgnoreCase(name)) return;
         if (running.size() >= MAX_RUNNING) { ready.add(StatsService.CHAT_PREFIX + "§ePlease wait for the other lookups first."); return; }
         final Running lookup = new Running(command, name, service.now() + TIMEOUT_MILLIS);
         running.add(lookup);
-        if (online != null && online.version() == 4) { lookup.color = color; lookup.uuid = online; return; }
+        if (!command.equals(DENICK) && online != null && online.version() == 4) { lookup.color = color; lookup.uuid = online; return; }
         Thread thread = new Thread(() -> resolve(lookup), "BedwarsTab-Lookup");
         thread.setDaemon(true); thread.start();
     }
     private void resolve(Running lookup) {
+        if (lookup.command.equals(DENICK)) {
+            StatsService.NickReply reply = service.denick(lookup.typed);
+            if (reply.match != null) { lookup.name = reply.match.name; lookup.uuid = reply.match.uuid; return; }
+            if (reply.denickerCode == -1 && reply.trickCode == -1) lookup.problem = "§cSet a Denicker or TrickAPI key in /config → API keys first.";
+            else if (reply.denickerCode == 401 || reply.denickerCode == 403 || reply.trickCode == 401 || reply.trickCode == 403)
+                lookup.problem = "§cA Denicker API key is missing, invalid, or does not have access. Check /config → API keys.";
+            else if (reply.denickerCode == 429 || reply.trickCode == 429) lookup.problem = "§eDenick request limit reached. Try again later.";
+            else if ((reply.denickerCode == 200 || reply.denickerCode == 404 || reply.denickerCode == -1)
+                && (reply.trickCode == 200 || reply.trickCode == 404 || reply.trickCode == -1))
+                lookup.problem = "§cNo player was found for nick §f" + lookup.typed + "§c.";
+            else lookup.problem = "§cNick lookup failed. Try again in a moment.";
+            return;
+        }
         StatsService.Reply reply = service.profile(lookup.typed);
         try {
             if (reply.code == 200) {
@@ -81,7 +94,8 @@ final class StatsLookup {
             service.requestLookup(lookup.uuid, !lookup.requested);
             lookup.requested = true;
             String name = lookup.color + lookup.name;
-            List<String> lines = lookup.command.equals(CHECK) ? service.checkLines(lookup.uuid, name, late) : service.lookupLines(lookup.uuid, name, late);
+            List<String> lines = lookup.command.equals(CHECK) ? service.checkLines(lookup.uuid, name, late)
+                : lookup.command.equals(DENICK) ? service.denickLines(lookup.typed, lookup.name, lookup.uuid, late) : service.lookupLines(lookup.uuid, name, late);
             if (lines != null) { ready.addAll(lines); iterator.remove(); }
         }
         if (ready.isEmpty()) return Collections.emptyList();

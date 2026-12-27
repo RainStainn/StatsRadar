@@ -142,6 +142,7 @@
             <li>Install <a href="https://files.minecraftforge.net/net/minecraftforge/forge/index_1.8.9.html">Forge 1.8.9</a>, or create a Forge 1.8.9 instance in a launcher such as the Modrinth App.</li>
             <li>Download <code>StatsRadar-Forge-….jar</code> and put it into the <code>mods</code> folder. Remove an older StatsRadar jar.</li>
             <li>Start the game, type <code>/config</code>, open <em>API keys …</em>, click the Hypixel field and paste your key.</li>
+            <li>To use <code>/denick</code> or identify nicks in the Tab list, enter your Denicker and TrickAPI keys on the same page.</li>
             <li>Join Bed Wars on Hypixel and hold <kbd>Tab</kbd>.</li>
           </ol>
           <p class="note">Using the Windows app as well? The mod reads the same settings, so you don't have to enter your keys twice.</p>
@@ -156,6 +157,7 @@
           <tr><td><code>/config</code></td><td>Pages for columns and their order, blacklists, API keys, alerts and appearance, plus the menu key. Changes save immediately.</td></tr>
           <tr><td><code>/statsbw &lt;player&gt;</code></td><td>Show any player's Bed Wars stats and blacklist tags in your chat.</td></tr>
           <tr><td><code>/check &lt;player&gt;</code></td><td>Ask your blacklists whether a player is reported for cheating.</td></tr>
+          <tr><td><code>/denick &lt;nick&gt;</code></td><td>Search Denicker and TrickAPI for the real player behind a nick, then show their stars, FKDR and configured blacklist tags.</td></tr>
           <tr><td><em>Menu key</em></td><td>Click <em>Menu key</em> in <code>/config</code> and press a key. That key then opens and closes the settings while you play. Backspace removes it.</td></tr>
           <tr><td><code>/statsradar key &lt;key&gt;</code></td><td>Save your Hypixel API key (Forge mod).</td></tr>
           <tr><td><code>/statsradar urchin &lt;key&gt;</code></td><td>Save your Urchin key (Forge mod).</td></tr>
@@ -169,7 +171,7 @@
     <section id="privacy" class="section two">
       <div>
         <h2>Privacy</h2>
-        <p>Your keys stay on your PC and are never shown again in game. StatsRadar asks the Hypixel API and the blacklists you set up for the players in your game and those you look up. For <code>/statsbw</code> and <code>/check</code>, the name of a player who is not in your lobby is sent to Mojang to find their account. Nothing else is sent anywhere.</p>
+        <p>Your keys stay on your PC and are never shown again in game. StatsRadar sends player UUIDs to the Hypixel API and the blacklists you enable. For <code>/statsbw</code> and <code>/check</code>, a name not in your lobby is sent to Mojang to find its UUID. For <code>/denick</code>, and to identify nicked players in the Tab list, the nick is sent to each of Denicker and TrickAPI for which you entered a key. The resolved player's UUID is then used for stats and blacklist requests.</p>
       </div>
       <div>
         <h2>Hypixel rules</h2>
