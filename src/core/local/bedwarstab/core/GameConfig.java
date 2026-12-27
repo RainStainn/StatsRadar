@@ -50,7 +50,7 @@ final class GameConfig {
         return text != null && (text.trim().equalsIgnoreCase("/config") || text.trim().equalsIgnoreCase("/bwconfig"));
     }
     interface Lookup { void run(Object minecraft, String typed, String name) throws ReflectiveOperationException; }
-    /** Runs /statsbw; set by the agent once the chat output is ready. */
+    /** Runs /statsbw and /check; set by the agent once the chat output is ready. */
     volatile Lookup lookup;
     Class<?> uiClass(String name) throws ClassNotFoundException { return Class.forName(name, false, screens); }
     boolean chat(Object chatScreen, int key) {

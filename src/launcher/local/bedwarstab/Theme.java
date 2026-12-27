@@ -23,9 +23,9 @@ final class Theme {
     static final Font BODY = new Font("Segoe UI", Font.PLAIN, 13);
 
     /** Neon mark with glow, shown inside the app. */
-    static BufferedImage logo() { return image("/statsrader-logo.png", "StatsRader-Logo"); }
+    static BufferedImage logo() { return image("/statsradar-logo.png", "StatsRadar-Logo"); }
     /** Flat mark on a transparent background, used for the window and taskbar. */
-    static BufferedImage icon() { return image("/statsrader-icon.png", "StatsRader-Icon"); }
+    static BufferedImage icon() { return image("/statsradar-icon.png", "StatsRadar-Icon"); }
     /** The icon at the sizes Windows asks for, so the taskbar never upscales a tiny image. */
     static java.util.List<Image> icons() {
         BufferedImage icon = icon(); java.util.List<Image> sizes = new java.util.ArrayList<>();

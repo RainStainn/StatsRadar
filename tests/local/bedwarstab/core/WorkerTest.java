@@ -18,7 +18,7 @@ public class WorkerTest {
     public static void main(String[] args) throws Exception {
         Path root = Files.createTempDirectory(Path.of(args[0]), "worker-");
         Properties properties = new Properties(); properties.setProperty("hypixelKey", "test-only"); properties.setProperty("urchinKey", "test-only");
-        DisplaySettings.write(root, properties);
+        properties.setProperty("useVega", "false"); properties.setProperty("useCaramel", "false"); DisplaySettings.write(root, properties);
         AtomicLong clock = new AtomicLong(1000000);
         AtomicInteger hypixelCalls = new AtomicInteger(), urchinCalls = new AtomicInteger();
         AtomicReference<StatsService.Reply> response = new AtomicReference<>(reply(200, PLAYER));
@@ -95,7 +95,9 @@ public class WorkerTest {
         independentProviders(root.getParent());
         combinedLists(root.getParent());
         lookups(root.getParent());
+        cheatCheck(root.getParent());
         quotaPacing();
+        allLists(root.getParent());
         fullLobbyLoadsFast(root.getParent());
         System.out.println("PASS: " + checks + " worker lifecycle, cache and provider recovery checks (fake transport; no network)");
     }
@@ -103,7 +105,7 @@ public class WorkerTest {
     static void combinedLists(Path base) throws Exception {
         Path root = Files.createTempDirectory(base, "lists-");
         Properties p = new Properties(); p.setProperty("hypixelKey", "test-only"); p.setProperty("urchinKey", "u-key"); p.setProperty("xadiaKey", "x-key");
-        DisplaySettings.write(root, p);
+        p.setProperty("useVega", "false"); p.setProperty("useCaramel", "false"); DisplaySettings.write(root, p);
         AtomicLong clock = new AtomicLong(1000000);
         Map<String, Integer> calls = new TreeMap<>();
         AtomicReference<StatsService.Reply> urchin = new AtomicReference<>(reply(200, "{\"tags\":[{\"tag_type\":\"sniper\"},{\"tag_type\":\"closet_cheater\"}]}"));
@@ -128,7 +130,7 @@ public class WorkerTest {
             service.toggleList(0); xadia.set(reply(503, "")); clock.addAndGet(301000); service.tableCells(FIRST, column); service.pump();
             check(service.tableCells(FIRST, column)[0].equals("§eX:HTTP503"), "an error is never shown as clean");
             check(DisplaySettings.read(root).getProperty("useUrchin").equals("false") && service.listLabel(0).contains("OFF"), "switch saved");
-            check(service.listLabel(1).contains("ON") && StatsService.listCount() == 2, "list labels");
+            check(service.listLabel(1).contains("ON") && StatsService.listCount() == 5, "list labels");
             xadia.set(reply(200, CLEAR)); clock.addAndGet(61000); service.tableCells(FIRST, column); service.pump();
             check(service.tableCells(FIRST, column)[0].equals("§8–"), "recovered list reports clean");
             check(calls.get("api.urchin.gg") == 1, "switched-off lists are not asked");
@@ -145,11 +147,12 @@ public class WorkerTest {
     static void lookups(Path base) throws Exception {
         check(StatsLookup.nameIn("/statsbw Notch").equals("Notch") && StatsLookup.nameIn("  /StatsBW   a_1 ").equals("a_1"), "command with a name");
         for (String wrong : new String[]{"/statsbw", "/statsbw two names", "/statsbw ../x", "/statsbw seventeen_letters"}) check(StatsLookup.nameIn(wrong).isEmpty(), "usage: " + wrong);
-        for (String other : new String[]{"/statsbwx Notch", "hi /statsbw Notch", "", "/stats Notch"}) check(StatsLookup.nameIn(other) == null, "ordinary chat untouched: " + other);
+        check(StatsLookup.nameIn("/Check Notch").equals("Notch") && StatsLookup.commandIn(" /CHECK x").equals("/check") && StatsLookup.nameIn("/check").isEmpty(), "/check with a name");
+        for (String other : new String[]{"/checkx Notch", "check Notch", "/statsbwx Notch", "hi /statsbw Notch", "", "/stats Notch"}) check(StatsLookup.nameIn(other) == null, "ordinary chat untouched: " + other);
         Path root = Files.createTempDirectory(base, "lookup-");
         Properties p = new Properties(); p.setProperty("hypixelKey", "h-key"); p.setProperty("urchinKey", "u-key"); p.setProperty("xadiaKey", "x-key");
         for (Category category : Category.values()) p.setProperty(category.key, "false"); // works with every column hidden
-        DisplaySettings.write(root, p);
+        p.setProperty("useVega", "false"); p.setProperty("useCaramel", "false"); DisplaySettings.write(root, p);
         AtomicLong clock = new AtomicLong(1000000);
         AtomicReference<StatsService.Reply> hypixel = new AtomicReference<>(reply(200, PLAYER));
         AtomicInteger names = new AtomicInteger(), stats = new AtomicInteger();
@@ -167,26 +170,89 @@ public class WorkerTest {
         };
         try (StatsService service = new StatsService(root, transport, clock::get, false)) {
             StatsLookup lookup = new StatsLookup(service);
-            lookup.start("realname", null, "§c"); lookup.start("REALNAME", null, "§c");
+            lookup.start(StatsLookup.STATS, "realname", null, "§c"); lookup.start(StatsLookup.STATS, "REALNAME", null, "§c");
             List<String> lines = finish(lookup, service);
             List<String> plain = lines.stream().map(s -> s.replaceAll("§.", "")).toList();
-            check(plain.equals(List.of("[StatsRader] [0✫] RealName", "[StatsRader] FKDR 4.00  WLR ∞  BBLR 0.00  KDR 0.00",
-                "[StatsRader] Wins 7  Finals 12  Beds 0", "[StatsRader] Blacklist: CHEAT X")), "stats and tags in the chat: " + plain);
+            check(plain.equals(List.of("[StatsRadar] [0✫] RealName", "[StatsRadar] FKDR 4.00  WLR ∞  BBLR 0.00  KDR 0.00",
+                "[StatsRadar] Wins 7  Finals 12  Beds 0", "[StatsRadar] Blacklist: CHEAT X")), "stats and tags in the chat: " + plain);
             check(lines.get(1).contains("§7FKDR §a4.00") && names.get() == 1, "Tab colours; the same name twice is one lookup");
-            lookup.start("RealName", FIRST, "§b"); lines = finish(lookup, service);
+            lookup.start(StatsLookup.STATS, "RealName", FIRST, "§b"); lines = finish(lookup, service);
             check(lines.get(0).endsWith("§bRealName") && names.get() == 1 && stats.get() == 1, "a player in the lobby needs no name lookup, recent stats are reused");
-            clock.addAndGet(301000); lookup.start("RealName", FIRST, "§b"); finish(lookup, service);
+            clock.addAndGet(301000); lookup.start(StatsLookup.STATS, "RealName", FIRST, "§b"); finish(lookup, service);
             check(stats.get() == 2, "old stats are loaded again");
-            lookup.start("nobody", null, "§f"); check(finish(lookup, service).get(0).contains("No Minecraft player is called §fnobody"), "unknown name");
-            lookup.start("offline", null, "§f"); check(finish(lookup, service).get(0).contains("failed (NET)"), "network problem is named");
-            lookup.start("", null, "§f"); check(lookup.poll().equals(List.of(StatsLookup.USAGE)), "usage without a name");
-            lookup.start("Hidden", UUID.fromString("00000000-0000-1000-8000-000000000001"), "§a");
-            check(lookup.poll().equals(List.of("§8[§aStatsRader§8] §aHidden §7is §enicked§7.")), "nicked player in the lobby");
-            hypixel.set(reply(403, "")); clock.addAndGet(301000); lookup.start("RealName", FIRST, "§b"); lines = finish(lookup, service);
+            lookup.start(StatsLookup.STATS, "nobody", null, "§f"); check(finish(lookup, service).get(0).contains("No Minecraft player is called §fnobody"), "unknown name");
+            lookup.start(StatsLookup.STATS, "offline", null, "§f"); check(finish(lookup, service).get(0).contains("failed (NET)"), "network problem is named");
+            lookup.start(StatsLookup.STATS, "", null, "§f"); check(lookup.poll().equals(List.of(StatsLookup.usage("/statsbw"))), "usage without a name");
+            lookup.start(StatsLookup.STATS, "Hidden", UUID.fromString("00000000-0000-1000-8000-000000000001"), "§a");
+            check(lookup.poll().equals(List.of("§8[§aStatsRadar§8] §aHidden §7is §enicked§7.")), "nicked player in the lobby");
+            hypixel.set(reply(403, "")); clock.addAndGet(301000); lookup.start(StatsLookup.STATS, "RealName", FIRST, "§b"); lines = finish(lookup, service);
             check(lines.size() == 2 && lines.get(0).contains("key expired") && lines.get(1).contains("CHEAT"), "tags still appear when the Hypixel key is rejected: " + lines);
-            lookup.start("Slow", SECOND, "§b"); check(lookup.poll().isEmpty(), "nothing is printed while loading");
+            lookup.start(StatsLookup.STATS, "Slow", SECOND, "§b"); check(lookup.poll().isEmpty(), "nothing is printed while loading");
             clock.addAndGet(StatsLookup.TIMEOUT_MILLIS); lines = lookup.poll();
             check(lines.size() == 2 && lines.get(0).contains("in time") && lines.get(1).contains("no answer in time"), "a slow answer is reported, never as clean: " + lines);
+        }
+    }
+    /** /check: one line per blacklist and a result that never claims more than the lists say. */
+    static void cheatCheck(Path base) throws Exception {
+        Path root = Files.createTempDirectory(base, "check-");
+        Properties p = new Properties(); p.setProperty("hypixelKey", "h-key"); p.setProperty("urchinKey", "u-key"); p.setProperty("xadiaKey", "x-key");
+        for (Category category : Category.values()) p.setProperty(category.key, "false");
+        p.setProperty("useVega", "false"); p.setProperty("useCaramel", "false"); DisplaySettings.write(root, p);
+        AtomicLong clock = new AtomicLong(1000000);
+        AtomicReference<StatsService.Reply> urchin = new AtomicReference<>(), xadia = new AtomicReference<>();
+        try (StatsService service = new StatsService(root, (url, header, key) -> url.contains("hypixel") ? reply(200, PLAYER) : url.contains("urchin") ? urchin.get() : xadia.get(), clock::get, false)) {
+            StatsLookup lookup = new StatsLookup(service);
+            String cheat = "{\"tags\":[{\"tag_type\":\"blatant_cheater\"},{\"tag_type\":\"sniper\"}]}", unverified = "{\"tags\":[{\"type\":\"closet_cheater\",\"verified\":false}]}";
+            Object[][] cases = {
+                {reply(200, cheat), reply(200, unverified), "Urchin: CHEAT, SNIPER", "Xadia: CHEAT (unverified)", "Result: reported for cheating"},
+                {reply(200, CLEAR), reply(200, unverified), "Xadia: CHEAT (unverified)", "No tags: Urchin", "Result: reported for cheating, but not verified"},
+                {reply(200, CLEAR), reply(200, CLEAR), "No tags: Urchin, Xadia", "Result: no cheating reports (no proof of fair play)"},
+                {reply(200, CLEAR), reply(503, ""), "Xadia: not available (HTTP503)", "No tags: Urchin", "Result: not fully checked, try again soon"}};
+            for (Object[] c : cases) {
+                clock.addAndGet(301000); urchin.set((StatsService.Reply) c[0]); xadia.set((StatsService.Reply) c[1]);
+                lookup.start(StatsLookup.CHECK, "RealName", FIRST, "§b");
+                List<String> plain = finish(lookup, service).stream().map(s -> s.replaceAll("§.", "").replace("[StatsRadar] ", "")).toList();
+                List<String> wanted = new ArrayList<>(List.of("Check: RealName 4.00/[0✫]"));
+                for (int i = 2; i < c.length; i++) { if (i == c.length - 1) wanted.add("Not asked (off or no key): Watcher, Vega, Caramel"); wanted.add((String) c[i]); }
+                check(plain.equals(wanted), "/check: " + plain);
+            }
+            lookup.start(StatsLookup.CHECK, "", null, "§f"); check(lookup.poll().equals(List.of(StatsLookup.usage("/check"))), "/check usage");
+            service.toggleList(0); service.saveCredential(2, "-"); service.pump();
+            lookup.start(StatsLookup.CHECK, "RealName", FIRST, "§b"); List<String> lines = finish(lookup, service);
+            check(lines.size() == 3 && lines.get(1).contains("Urchin, Xadia") && lines.get(2).contains("not checked"), "without a blacklist nothing is claimed: " + lines);
+        }
+    }
+    /** Every list is asked at its own address with its own header; the two public ones without any key. */
+    static void allLists(Path base) throws Exception {
+        Path root = Files.createTempDirectory(base, "all-");
+        Properties p = new Properties(); p.setProperty("hypixelKey", "h-key");
+        String[][] lists = {
+            {"api.urchin.gg", "X-API-Key", "urchin", "{\"tags\":[]}"},
+            {"xadia.club", "X-API-Key", "xadia", "{\"tags\":[]}"},
+            {"api.watchertag.com", "Authorization", "watcher", "{\"blacklisted\":true,\"entry\":{\"status\":[\"pending\"],\"type\":[\"blatant\",\"sniper\"]}}"},
+            {"api.bordic.xyz", "", "", "{\"success\":true,\"blacklisted\":true,\"data\":{\"type\":\"Cheater/Risky\"}}"},
+            {"foo.aurevelle.men", "", "", "{\"blacklisted\":true,\"tags\":[{\"type\":\"Legit Sniper\",\"verified\":false}]}"}};
+        for (String[] list : lists) if (!list[2].isEmpty()) p.setProperty(list[2] + "Key", list[2] + "-secret");
+        DisplaySettings.write(root, p);
+        AtomicLong clock = new AtomicLong(1000000);
+        Set<String> asked = Collections.synchronizedSet(new TreeSet<>());
+        List<Category> column = List.of(Category.BLACKLIST);
+        try (StatsService service = new StatsService(root, (url, header, key) -> {
+            java.net.URI uri = java.net.URI.create(url);
+            if (uri.getHost().equals("api.hypixel.net")) return reply(200, PLAYER);
+            for (String[] list : lists) if (list[0].equals(uri.getHost())) {
+                String wanted = list[2].isEmpty() ? "" : (list[2].equals("watcher") ? "Bearer " : "") + list[2] + "-secret";
+                if (!uri.getScheme().equals("https") || !header.equals(list[1]) || !key.equals(wanted) || url.contains("secret") || !url.contains(FIRST.toString())) throw new AssertionError("request to " + list[0]);
+                asked.add(list[0]); return reply(200, list[3]);
+            }
+            throw new AssertionError("unexpected host " + uri.getHost());
+        }, clock::get, false)) {
+            service.tableCells(FIRST, column); service.pump();
+            String cell = service.tableCells(FIRST, column)[0].replaceAll("§.", "");
+            check(asked.size() == 5 && cell.equals("CHEAT W?V? SNIPER W?C?"), "five lists in one cell: " + cell + " " + asked);
+            check(StatsService.credentialCount() == 4 && service.credentialLabel(3).contains("Watcher") && service.listLabel(3).equals("Vega (V): §aON"), "public lists have a switch but no key field");
+            asked.clear(); service.toggleList(3); service.toggleList(4); clock.addAndGet(301000); service.tableCells(FIRST, column); service.pump();
+            check(asked.size() == 3 && !asked.contains("api.bordic.xyz") && !asked.contains("foo.aurevelle.men"), "public lists can be switched off: " + asked);
         }
     }
     private static List<String> finish(StatsLookup lookup, StatsService service) throws Exception {
@@ -213,7 +279,7 @@ public class WorkerTest {
     static void fullLobbyLoadsFast(Path base) throws Exception {
         Path root = Files.createTempDirectory(base, "lobby-");
         Properties credentials = new Properties(); credentials.setProperty("hypixelKey", "test-only"); credentials.setProperty("urchinKey", "test-only");
-        DisplaySettings.write(root, credentials);
+        credentials.setProperty("useVega", "false"); credentials.setProperty("useCaramel", "false"); DisplaySettings.write(root, credentials);
         AtomicInteger hypixelActive = new AtomicInteger(), hypixelPeak = new AtomicInteger(), urchinCalls = new AtomicInteger();
         StatsService service = new StatsService(root, (url, header, key) -> {
             try {
@@ -246,7 +312,7 @@ public class WorkerTest {
     static void independentProviders(Path base) throws Exception {
         Path root = Files.createTempDirectory(base, "parallel-");
         Properties credentials = new Properties(); credentials.setProperty("hypixelKey", "test-only"); credentials.setProperty("urchinKey", "test-only");
-        DisplaySettings.write(root, credentials);
+        credentials.setProperty("useVega", "false"); credentials.setProperty("useCaramel", "false"); DisplaySettings.write(root, credentials);
         CountDownLatch hypixelEntered = new CountDownLatch(1), urchinEntered = new CountDownLatch(1), release = new CountDownLatch(1);
         StatsService service = new StatsService(root, (url, header, key) -> {
             if (header.equals("API-Key")) hypixelEntered.countDown(); else urchinEntered.countDown();

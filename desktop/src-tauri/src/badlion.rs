@@ -1,4 +1,4 @@
-//! Starting Badlion with the StatsRader startup agent. Badlion launches Minecraft with
+//! Starting Badlion with the StatsRadar startup agent. Badlion launches Minecraft with
 //! -XX:+DisableAttachMechanism, so the agent is handed to Java at startup through JAVA_TOOL_OPTIONS.
 //! The client itself is never modified.
 
@@ -12,7 +12,7 @@ use crate::{settings, win};
 
 pub const AUTOSTART_FLAG: &str = "\"-Dbedwarstab.autostart=true\"";
 
-/// Exactly the entry StatsRader writes (also the Java app's); other tools' JAVA_TOOL_OPTIONS content is kept.
+/// Exactly the entry StatsRadar writes (also the Java app's); other tools' JAVA_TOOL_OPTIONS content is kept.
 fn own_entry() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
     PATTERN.get_or_init(|| Regex::new(r#"\s*"-Dbedwarstab\.manualActivation=true"( "-Dbedwarstab\.autostart=true")? "-javaagent:[^"]*""#).unwrap())
@@ -36,7 +36,7 @@ pub fn entry(root: &Path, autostart: bool) -> Result<String, String> {
         if autostart { format!(" {AUTOSTART_FLAG}") } else { String::new() }, agent.display(), path))
 }
 
-/// For a Badlion started by this app: replaces an older StatsRader entry, so the agent never loads twice.
+/// For a Badlion started by this app: replaces an older StatsRadar entry, so the agent never loads twice.
 pub fn startup_options(root: &Path, previous: Option<&str>) -> Result<String, String> {
     Ok(join(without_own_entry(previous), entry(root, false)?))
 }
@@ -91,7 +91,7 @@ mod tests {
     use super::*;
 
     fn release() -> PathBuf {
-        let root = std::env::temp_dir().join(format!("statsrader-release ü {}", uuid::Uuid::new_v4()));
+        let root = std::env::temp_dir().join(format!("statsradar-release ü {}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(root.join("dist")).unwrap();
         for jar in ["agent.jar", "bridge.jar", "core.jar", "screens.jar"] { std::fs::write(root.join("dist").join(jar), b"x").unwrap(); }
         root
@@ -123,7 +123,7 @@ mod tests {
 
     #[test]
     fn incomplete_package_and_client_detection() {
-        let empty = std::env::temp_dir().join(format!("statsrader-empty-{}", uuid::Uuid::new_v4()));
+        let empty = std::env::temp_dir().join(format!("statsradar-empty-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&empty).unwrap();
         assert!(entry(&empty, false).is_err());
         std::fs::remove_dir_all(empty).ok();

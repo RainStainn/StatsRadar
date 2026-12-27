@@ -46,7 +46,7 @@ final class NametagRenderer {
             // 0.25 blocks below the name, the same spacing as the Badlion version.
             renderLivingLabel.invoke(event.renderer, player, line, event.x, event.y - 0.25d, event.z, 64);
         } catch (ReflectiveOperationException | RuntimeException e) {
-            StatsRaderMod.LOG.debug("Nametag line skipped: {}", e.getClass().getSimpleName());
+            StatsRadarMod.LOG.debug("Nametag line skipped: {}", e.getClass().getSimpleName());
         }
     }
 }

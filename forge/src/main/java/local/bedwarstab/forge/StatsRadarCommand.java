@@ -14,7 +14,7 @@ import net.minecraft.util.ChatComponentText;
  * Client-side only: handled by Forge before anything is sent to the server, so keys typed here never reach Hypixel.
  * /config opens the settings like the Badlion version; the subcommands set up players without the desktop app.
  */
-final class StatsRaderCommand extends CommandBase {
+final class StatsRadarCommand extends CommandBase {
     private static final Map<String, String> MODES = new LinkedHashMap<String, String>();
     static {
         MODES.put("overall", "overall"); MODES.put("solo", "eight_one"); MODES.put("doubles", "eight_two");
@@ -23,11 +23,11 @@ final class StatsRaderCommand extends CommandBase {
     private final ModSettings settings;
     private final Runnable openConfig;
 
-    StatsRaderCommand(ModSettings settings, Runnable openConfig) { this.settings = settings; this.openConfig = openConfig; }
+    StatsRadarCommand(ModSettings settings, Runnable openConfig) { this.settings = settings; this.openConfig = openConfig; }
 
-    @Override public String getCommandName() { return "statsrader"; }
-    @Override public List<String> getCommandAliases() { return Arrays.asList("config", "bwconfig"); }
-    @Override public String getCommandUsage(ICommandSender sender) { return "/statsrader [key|urchin|mode|server|help]"; }
+    @Override public String getCommandName() { return "statsradar"; }
+    @Override public List<String> getCommandAliases() { return Arrays.asList("config", "bwconfig", "statsrader"); }
+    @Override public String getCommandUsage(ICommandSender sender) { return "/statsradar [key|urchin|mode|server|help]"; }
     @Override public boolean canCommandSenderUseCommand(ICommandSender sender) { return true; }
 
     @Override public void processCommand(ICommandSender sender, String[] args) {
@@ -53,13 +53,14 @@ final class StatsRaderCommand extends CommandBase {
     }
 
     private static void help(ICommandSender sender) {
-        say(sender, "§a§lStatsRader");
+        say(sender, "§a§lStatsRadar");
         say(sender, "§f/config §7– open the settings");
         say(sender, "§f/statsbw <player> §7– Bed Wars stats and blacklist tags in the chat");
-        say(sender, "§f/statsrader key <Hypixel key> §7– save your API key");
-        say(sender, "§f/statsrader urchin <Urchin key> §7– save your Urchin key");
-        say(sender, "§f/statsrader mode <overall|solo|doubles|3s|4s|4v4>");
-        say(sender, "§f/statsrader server <address> §7– allow a proxy such as free.stopthelag.lol");
+        say(sender, "§f/check <player> §7– ask your blacklists about a player");
+        say(sender, "§f/statsradar key <Hypixel key> §7– save your API key");
+        say(sender, "§f/statsradar urchin <Urchin key> §7– save your Urchin key");
+        say(sender, "§f/statsradar mode <overall|solo|doubles|3s|4s|4v4>");
+        say(sender, "§f/statsradar server <address> §7– allow a proxy such as free.stopthelag.lol");
     }
     private static void say(ICommandSender sender, String text) { sender.addChatMessage(new ChatComponentText(text)); }
 }

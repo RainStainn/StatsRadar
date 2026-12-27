@@ -1,4 +1,4 @@
-STATSRADER – PORTABLE BETA
+STATSRADAR – PORTABLE BETA
 
 Windows 10/11, 64-Bit. Badlion mit installiertem Minecraft 1.8.9 wird benötigt.
 Java ist enthalten. Es sind keine Administratorrechte und kein separates Java-Setup nötig.

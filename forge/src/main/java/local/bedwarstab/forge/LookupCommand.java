@@ -8,16 +8,17 @@ import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.util.BlockPos;
 
-/** /statsbw NAME: one player's Bed Wars stats and blacklist tags in the chat. Handled locally, never sent to the server. */
+/** /statsbw NAME (stats and tags) and /check NAME (what each blacklist says) in the chat. Handled locally, never sent to the server. */
 final class LookupCommand extends CommandBase {
+    private final String name;
     private final MatchWatcher watcher;
-    LookupCommand(MatchWatcher watcher) { this.watcher = watcher; }
+    LookupCommand(String name, MatchWatcher watcher) { this.name = name; this.watcher = watcher; }
 
-    @Override public String getCommandName() { return "statsbw"; }
-    @Override public String getCommandUsage(ICommandSender sender) { return "/statsbw <player name>"; }
+    @Override public String getCommandName() { return name; }
+    @Override public String getCommandUsage(ICommandSender sender) { return "/" + name + " <player name>"; }
     @Override public boolean canCommandSenderUseCommand(ICommandSender sender) { return true; }
     /** A missing or impossible name is answered with the usage line. */
-    @Override public void processCommand(ICommandSender sender, String[] args) { watcher.lookup(args.length == 1 ? args[0] : ""); }
+    @Override public void processCommand(ICommandSender sender, String[] args) { watcher.lookup("/" + name, args.length == 1 ? args[0] : ""); }
 
     /** Tab completes the names of the players in the lobby. */
     @Override public List<String> addTabCompletionOptions(ICommandSender sender, String[] args, BlockPos pos) {

@@ -1,4 +1,4 @@
-// StatsRader desktop UI. All game and Windows work happens on the Rust side; this file only shows state
+// StatsRadar desktop UI. All game and Windows work happens on the Rust side; this file only shows state
 // and forwards clicks. Without Tauri (plain browser preview) only the layout is shown.
 const tauri = window.__TAURI__;
 const invoke = tauri ? tauri.core.invoke : null;
@@ -18,7 +18,7 @@ if (appWindow) {
 
 const setStatus = (text) => { $("status").textContent = text; };
 const message = (error) => (typeof error === "string" ? error : (error && error.message) || String(error));
-const FIELDS = ["hypixel", "urchin", "xadia", "mode", "aliases"];
+const FIELDS = ["hypixel", "urchin", "xadia", "watcher", "mode", "aliases"];
 const values = () => Object.fromEntries(FIELDS.map((id) => [id, $(id).value]));
 // Keys can also be entered in game (/config). Fields that were not edited here take over the saved value,
 // so saving or Inject never overwrites a newer key with an old one.
@@ -34,8 +34,8 @@ let games = [];
 let explainedPid = null;
 const LINK_TEXT = {
   ready: ["Connected · ready for Inject", "ready"],
-  starting: ["Minecraft is starting · preparing StatsRader", ""],
-  without_stats_rader: ["Started without StatsRader · restart Minecraft", "warn"],
+  starting: ["Minecraft is starting · preparing StatsRadar", ""],
+  without_stats_radar: ["Started without StatsRadar · restart Minecraft", "warn"],
 };
 
 function selectedGame() {
@@ -60,7 +60,7 @@ function renderGames() {
   line.innerHTML = '<span class="dot"></span>';
   line.append(text);
   // Explain once per game instead of letting Inject fail.
-  if (game && game.link === "without_stats_rader" && game.pid !== explainedPid) {
+  if (game && game.link === "without_stats_radar" && game.pid !== explainedPid) {
     explainedPid = game.pid;
     invoke("without_hint", { always: $("always").checked }).then(setStatus);
   }
@@ -94,7 +94,7 @@ async function gameAction(action) {
 
 async function init() {
   if (!invoke) {
-    for (const id of ["refresh", "start-badlion", "inject", "detach", "save"]) $(id).addEventListener("click", () => setStatus("Preview without the app: functions only work in StatsRader.exe."));
+    for (const id of ["refresh", "start-badlion", "inject", "detach", "save"]) $(id).addEventListener("click", () => setStatus("Preview without the app: functions only work in StatsRadar.exe."));
     return;
   }
   try {
@@ -125,7 +125,7 @@ async function init() {
       $("always").checked = on;
       setStatus(on
         ? "Turned on. Quit Badlion completely once (including its icon in the notification area at the bottom right), then start it as usual. As soon as Minecraft is running, click Inject here."
-        : "Turned off. Java programs start without StatsRader again. From now on, open Badlion with StatsRader via “Start Badlion”.");
+        : "Turned off. Java programs start without StatsRadar again. From now on, open Badlion with StatsRadar via “Start Badlion”.");
     } catch (e) {
       $("always").checked = !wanted;
       setStatus("The setting could not be changed: " + message(e));
@@ -150,7 +150,7 @@ async function checkUpdate() {
 if (invoke) {
   $("update-later").addEventListener("click", () => { $("update").hidden = true; });
   $("update-install").addEventListener("click", () => busy([$("update-install"), $("update-later")], async () => {
-    $("update-text").textContent = "Downloading and verifying the update … StatsRader will restart.";
+    $("update-text").textContent = "Downloading and verifying the update … StatsRadar will restart.";
     try { await invoke("install_update"); }
     catch (e) { $("update-text").textContent = message(e); }
   }));

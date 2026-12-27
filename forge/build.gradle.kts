@@ -1,4 +1,4 @@
-// StatsRader as a Forge 1.8.9 mod. Builds with Gradle 7.6 (Loom 0.10 targets Gradle 7) on Java 17; the mod is Java 8 bytecode.
+// StatsRadar as a Forge 1.8.9 mod. Builds with Gradle 7.6 (Loom 0.10 targets Gradle 7) on Java 17; the mod is Java 8 bytecode.
 plugins {
     java
     id("gg.essential.loom") version "0.10.0.5"
@@ -18,7 +18,7 @@ loom {
         remove(getByName("server"))
         // Development runs never touch the real settings and keys in %LOCALAPPDATA%\BedwarsTab.
         getByName("client") {
-            vmArg("-Dbedwarstab.dataDir=" + file("run/statsrader-data").absolutePath)
+            vmArg("-Dbedwarstab.dataDir=" + file("run/statsradar-data").absolutePath)
         }
     }
     forge {
@@ -84,15 +84,15 @@ tasks {
         destinationDirectory.set(layout.buildDirectory.dir("intermediates"))
         configurations = listOf(shadowImpl)
         relocate("com.google.gson", "local.bedwarstab.shaded.gson")
-        // The shared logic gets the mod's own package. Otherwise classes with the same names from StatsRader's
-        // agent.jar (on the class path of every Java program when "always start with StatsRader" is on) win,
+        // The shared logic gets the mod's own package. Otherwise classes with the same names from StatsRadar's
+        // agent.jar (on the class path of every Java program when "always start with StatsRadar" is on) win,
         // and Forge's Java 8 cannot read their Java 17 bytecode.
         relocate("local.bedwarstab.config", "local.bedwarstab.forge.shared.config")
         relocate("local.bedwarstab.core", "local.bedwarstab.forge.shared.core")
     }
     remapJar {
         input.set(shadowJar.get().archiveFile)
-        archiveBaseName.set("StatsRader-Forge")
+        archiveBaseName.set("StatsRadar-Forge")
     }
     assemble {
         dependsOn(remapJar)

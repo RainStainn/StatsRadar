@@ -16,13 +16,14 @@ import org.lwjgl.input.Keyboard;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-/** StatsRader for Forge 1.8.9: client-only, so servers never need it. */
-@Mod(modid = StatsRaderMod.ID, name = "StatsRader", version = StatsRaderMod.VERSION,
+/** StatsRadar for Forge 1.8.9: client-only, so servers never need it. */
+@Mod(modid = StatsRadarMod.ID, name = "StatsRadar", version = StatsRadarMod.VERSION,
     clientSideOnly = true, acceptedMinecraftVersions = "[1.8.9]")
-public final class StatsRaderMod {
+public final class StatsRadarMod {
+    /** Kept from the former name: with the same id Forge reports an old jar left in the mods folder as a duplicate. */
     public static final String ID = "statsrader";
-    public static final String VERSION = "0.4.8";
-    static final Logger LOG = LogManager.getLogger("StatsRader");
+    public static final String VERSION = "0.4.9";
+    static final Logger LOG = LogManager.getLogger("StatsRadar");
     private ModSettings settings;
     private volatile boolean openConfig;
 
@@ -39,25 +40,26 @@ public final class StatsRaderMod {
             feature("auto /who and alerts", () -> {
                 MatchWatcher watcher = new MatchWatcher(stats, guard);
                 MinecraftForge.EVENT_BUS.register(watcher);
-                ClientCommandHandler.instance.registerCommand(new LookupCommand(watcher));
+                ClientCommandHandler.instance.registerCommand(new LookupCommand("statsbw", watcher));
+                ClientCommandHandler.instance.registerCommand(new LookupCommand("check", watcher));
             });
             MinecraftForge.EVENT_BUS.register(this);
-            ClientCommandHandler.instance.registerCommand(new StatsRaderCommand(settings, () -> openConfig = true));
-            Runtime.getRuntime().addShutdownHook(new Thread(stats::close, "StatsRader-Shutdown"));
-            LOG.info("StatsRader {} loaded; settings in {}", VERSION, root);
+            ClientCommandHandler.instance.registerCommand(new StatsRadarCommand(settings, () -> openConfig = true));
+            Runtime.getRuntime().addShutdownHook(new Thread(stats::close, "StatsRadar-Shutdown"));
+            LOG.info("StatsRadar {} loaded; settings in {}", VERSION, root);
         } catch (Exception | LinkageError e) {
             // Never break the game: without settings the mod simply stays inactive.
-            LOG.error("StatsRader could not start and stays inactive", e);
+            LOG.error("StatsRadar could not start and stays inactive", e);
         }
     }
 
     private static void feature(String name, Runnable start) {
         try { start.run(); }
-        catch (RuntimeException | LinkageError e) { LOG.error("StatsRader feature unavailable: " + name, e); }
+        catch (RuntimeException | LinkageError e) { LOG.error("StatsRadar feature unavailable: " + name, e); }
     }
 
     /** Same folder as the desktop app on Windows, so keys and choices are shared; a home folder elsewhere. */
-    private static Path dataRoot() {
+    private static Path dataRoot() { // ".statsrader" is the former name, kept so settings and keys stay
         String local = System.getenv("LOCALAPPDATA");
         return local != null && !local.trim().isEmpty() ? DataPaths.directory() : Paths.get(System.getProperty("user.home"), ".statsrader");
     }

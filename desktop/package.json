@@ -1,8 +1,8 @@
 {
-  "name": "statsrader-desktop",
+  "name": "statsradar-desktop",
   "private": true,
-  "version": "0.4.12",
-  "description": "StatsRader desktop app (Tauri). Only the Tauri CLI is needed; the UI is plain HTML/CSS/JS.",
+  "version": "0.4.13",
+  "description": "StatsRadar desktop app (Tauri). Only the Tauri CLI is needed; the UI is plain HTML/CSS/JS.",
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build"

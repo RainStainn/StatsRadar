@@ -16,7 +16,7 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
 /**
  * Same behaviour as the Badlion version: sends /who once when a Bed Wars round starts (recognised from the sidebar),
  * then announces every player above 400 stars or 5 FKDR once per round, and players Hypixel has no profile for as
- * nicked, and players blacklisted for cheating. Also prints the answers to /statsbw. Runs on the client tick; the stats themselves are fetched in the background.
+ * nicked, and players blacklisted for cheating. Also prints the answers to /statsbw and /check. Runs on the client tick; the stats themselves are fetched in the background.
  */
 final class MatchWatcher {
     private final Minecraft mc = Minecraft.getMinecraft();
@@ -39,7 +39,7 @@ final class MatchWatcher {
         if (now < nextCheck) return;
         nextCheck = now + 250;
         try { for (String line : stats.lookupLines()) print(line); check(now); }
-        catch (RuntimeException e) { StatsRaderMod.LOG.warn("Match check failed: {}", e.getClass().getSimpleName()); }
+        catch (RuntimeException e) { StatsRadarMod.LOG.warn("Match check failed: {}", e.getClass().getSimpleName()); }
     }
 
     private void check(long now) {
@@ -62,7 +62,7 @@ final class MatchWatcher {
         if (rounds.started(world, true, title, lines, now)) {
             mc.thePlayer.sendChatMessage("/who");
             alertWorld = world; roundActive = true; evaluated.clear(); listChecked.clear();
-            StatsRaderMod.LOG.info("Auto /who sent after Bed Wars match sidebar detected");
+            StatsRadarMod.LOG.info("Auto /who sent after Bed Wars match sidebar detected");
         }
         if (roundActive && alertWorld == world) checkPlayers();
         else if (alertWorld != null && alertWorld != world) clear();
@@ -96,8 +96,8 @@ final class MatchWatcher {
         }
     }
 
-    /** "/statsbw NAME"; the answer is printed by a later tick. */
-    void lookup(String name) {
+    /** "/statsbw NAME" or "/check NAME"; the answer is printed by a later tick. */
+    void lookup(String command, String name) {
         UUID online = null; String color = "§f", shown = name;
         if (mc.getNetHandler() != null) for (NetworkPlayerInfo info : mc.getNetHandler().getPlayerInfoMap()) {
             UUID uuid = info.getGameProfile().getId();
@@ -105,7 +105,7 @@ final class MatchWatcher {
             if (uuid == null || uuid.version() == 2 || !name.equalsIgnoreCase(found)) continue;
             online = uuid; shown = found; color = teamColor(info); break;
         }
-        stats.startLookup(shown, online, color);
+        stats.startLookup(command, shown, online, color);
         nextCheck = 0;
     }
 

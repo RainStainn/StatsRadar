@@ -5,16 +5,16 @@ import java.lang.invoke.MethodType;
 import jdk.incubator.foreign.*;
 
 /**
- * Gives this Java process the same Windows AppUserModelID as StatsRader.exe. Windows then shows the
- * starter and the app window as one taskbar button, and pinning it pins the StatsRader shortcut
+ * Gives this Java process the same Windows AppUserModelID as StatsRadar.exe. Windows then shows the
+ * starter and the app window as one taskbar button, and pinning it pins the StatsRadar shortcut
  * instead of the bundled javaw.exe.
  *
- * The portable EXE passes the ID as -Dstatsrader.appId and starts Java with
+ * The portable EXE passes the ID as -Dstatsradar.appId and starts Java with
  * --add-modules jdk.incubator.foreign --enable-native-access=ALL-UNNAMED. Without those, this class
  * is never loaded successfully and the caller simply continues without taskbar grouping.
  */
 final class WindowsTaskbar {
-    static final String PROPERTY = "statsrader.appId";
+    static final String PROPERTY = "statsradar.appId";
     private WindowsTaskbar() { }
 
     /** Must run before the first window is created. Returns the ID Windows now reports, or null if skipped. */

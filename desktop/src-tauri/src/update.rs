@@ -1,6 +1,6 @@
 //! Automatic updates through Tauri's updater: the app asks GitHub for `latest.json`, and an update is only
 //! installed if its signature matches the public key built into the app (private key never leaves the
-//! developer's PC). Installing runs the per-user setup in passive mode and restarts StatsRader.
+//! developer's PC). Installing runs the per-user setup in passive mode and restarts StatsRadar.
 
 use std::sync::Mutex;
 
@@ -20,7 +20,7 @@ pub struct Available {
 }
 
 /// Tests can point the app at another `latest.json` (e.g. a local server); signatures are still verified.
-const ENDPOINT_OVERRIDE: &str = "STATSRADER_UPDATE_ENDPOINT";
+const ENDPOINT_OVERRIDE: &str = "STATSRADAR_UPDATE_ENDPOINT";
 
 pub async fn check<R: Runtime>(app: &AppHandle<R>, pending: &State<'_, Pending>) -> Result<Option<Available>, String> {
     let mut builder = app.updater_builder();
@@ -55,7 +55,7 @@ mod tests {
         let manifest: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root.join("publish/latest.json")).unwrap()).unwrap();
         assert_eq!(manifest["version"].as_str(), Some(version));
         let signature = minisign_verify::Signature::decode(&decode(manifest["platforms"]["windows-x86_64"]["signature"].as_str().unwrap())).unwrap();
-        let setup = std::fs::read(root.join(format!("publish/StatsRader_{version}_x64-setup.exe"))).unwrap();
+        let setup = std::fs::read(root.join(format!("publish/StatsRadar_{version}_x64-setup.exe"))).unwrap();
         public_key.verify(&setup, &signature, false).expect("signature must match the built-in public key");
         // A single changed byte must be rejected.
         let mut tampered = setup.clone();

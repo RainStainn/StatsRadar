@@ -42,7 +42,7 @@ The classes in `tests/fixture/` are small local test doubles for the game interf
 
 ## Former Java desktop app (up to 0.3)
 
-`tools\package.ps1` still builds the former portable Java app (`publish/StatsRader-Portable.exe` with a reduced Java runtime). It needs the .NET Framework C# compiler and `jlink`, and is pinned to **Temurin 17.0.20.1+1**, JDK revision `79597447bd94`; the matching unmodified source archives must be in `.deps/redistribution-sources/`:
+`tools\package.ps1` still builds the former portable Java app (`publish/StatsRadar-Portable.exe` with a reduced Java runtime). It needs the .NET Framework C# compiler and `jlink`, and is pinned to **Temurin 17.0.20.1+1**, JDK revision `79597447bd94`; the matching unmodified source archives must be in `.deps/redistribution-sources/`:
 
 | File | Source | SHA-256 |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ The classes in `tests/fixture/` are small local test doubles for the game interf
 | `src/screens` | Tab table and in-game configuration |
 | `src/shared` | Settings and the local agent control mailbox |
 | `src/launcher`, `packaging` | Former Java desktop app and its Windows starter |
-| `forge` | StatsRader as a Forge 1.8.9 mod |
+| `forge` | StatsRadar as a Forge 1.8.9 mod |
 | `assets`, `previews` | Logo, icon and previews |
 
-The package and class names `bedwarstab` and the local data folder `BedwarsTab` are kept for compatibility.
+The package and class names `bedwarstab` and the local data folder `BedwarsTab` are kept for compatibility. The project was called StatsRader up to app 0.4.12 and Forge 0.4.8; the app identifier, the taskbar id, the updater key file and the Forge mod id keep that spelling on purpose. `desktop/src-tauri/windows/hooks.nsh` moves an installed StatsRader over to StatsRadar.

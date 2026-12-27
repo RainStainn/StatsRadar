@@ -8,11 +8,11 @@ import javax.imageio.ImageIO;
  * Regenerates the app's brand assets from the source artwork in assets/brand.
  *   java tools/BrandAssets.java <project root>
  *
- * statsrader-logo.png  neon mark with its glow, background removed (shown inside the app)
- * statsrader-icon.png  flat mark on a transparent background (window/taskbar icon)
- * statsrader.ico       the flat mark at Windows icon sizes (EXE icon)
+ * statsradar-logo.png  neon mark with its glow, background removed (shown inside the app)
+ * statsradar-icon.png  flat mark on a transparent background (window/taskbar icon)
+ * statsradar.ico       the flat mark at Windows icon sizes (EXE icon)
  *
- * If assets/brand/statsrader-icon-source.png exists (flat mark, transparent), it is used for the icon;
+ * If assets/brand/statsradar-icon-source.png exists (flat mark, transparent), it is used for the icon;
  * otherwise the flat mark is derived from the neon artwork.
  */
 public class BrandAssets {
@@ -21,16 +21,16 @@ public class BrandAssets {
     public static void main(String[] args) throws Exception {
         Path root = Path.of(args.length > 0 ? args[0] : ".");
         Path brand = root.resolve("assets/brand"), assets = root.resolve("assets");
-        BufferedImage neon = ImageIO.read(brand.resolve("statsrader-neon-source.png").toFile());
+        BufferedImage neon = ImageIO.read(brand.resolve("statsradar-neon-source.png").toFile());
 
         // The mark is centred at (572, 617) in the 1173x1341 source; the glow fits in an 860 px square.
         BufferedImage logo = unblend(neon, 572, 617, 860);
-        ImageIO.write(scale(logo, 512), "png", assets.resolve("statsrader-logo.png").toFile());
+        ImageIO.write(scale(logo, 512), "png", assets.resolve("statsradar-logo.png").toFile());
 
-        Path flatSource = brand.resolve("statsrader-icon-source.png");
+        Path flatSource = brand.resolve("statsradar-icon-source.png");
         BufferedImage flat = Files.isRegularFile(flatSource) ? trim(clean(ImageIO.read(flatSource.toFile()))) : flatMark(neon, 572, 617, 700);
-        ImageIO.write(scale(flat, 512), "png", assets.resolve("statsrader-icon.png").toFile());
-        writeIco(flat, new int[]{16, 20, 24, 32, 40, 48, 64, 128, 256}, assets.resolve("statsrader.ico"));
+        ImageIO.write(scale(flat, 512), "png", assets.resolve("statsradar-icon.png").toFile());
+        writeIco(flat, new int[]{16, 20, 24, 32, 40, 48, 64, 128, 256}, assets.resolve("statsradar.ico"));
         System.out.println("Brand assets written to " + assets.toAbsolutePath());
     }
 

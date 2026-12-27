@@ -34,7 +34,7 @@ final class WindowsGlass {
             FunctionDescriptor.of(CLinker.C_INT, CLinker.C_POINTER, CLinker.C_POINTER));
 
         // Find exactly this window: give it a unique title for the lookup, then restore the real title.
-        String title = frame.getTitle(), marker = "StatsRader-" + UUID.randomUUID();
+        String title = frame.getTitle(), marker = "StatsRadar-" + UUID.randomUUID();
         frame.setTitle(marker);
         try (ResourceScope scope = ResourceScope.newConfinedScope()) {
             MemorySegment text = MemorySegment.allocateNative((marker.length() + 1) * 2L, scope);

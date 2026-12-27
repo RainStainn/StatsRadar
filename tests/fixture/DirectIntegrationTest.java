@@ -10,7 +10,7 @@ public class DirectIntegrationTest {
         System.setProperty("bedwarstab.dataDir", Path.of(args[0], "direct-state").toString());
         ave mc = ave.A(); awh original = mc.q.tab();
         Path state = Path.of(args[0], "direct-state"); Files.createDirectories(state);
-        Files.writeString(state.resolve("settings.properties"), "hypixelAliases=free.stopthelag.lol\n");
+        Files.writeString(state.resolve("settings.properties"), "hypixelAliases=free.stopthelag.lol\nuseVega=false\nuseCaramel=false\n");
         mc.serverData.b = "free.stopthelag.lol:25565";
         bln renderer = new bln(); bet player = new bet(java.util.UUID.randomUUID()); biu renderManager = new biu(renderer);
         Boot.agentmain("attach|" + args[0], TestAgent.instrumentation);

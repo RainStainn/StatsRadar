@@ -7,7 +7,7 @@ internal static class ShortcutTest
     private static int Main(string[] args)
     {
         string folder = args[0], exe = args[1], moved = args[2];
-        string link = Path.Combine(folder, "StatsRader.lnk");
+        string link = Path.Combine(folder, "StatsRadar.lnk");
         if (!Taskbar.EnsureShortcut(link, exe, "CeliacCompass.StatsRader")) return Fail("new shortcut was not written");
         if (Taskbar.EnsureShortcut(link, exe, "CeliacCompass.StatsRader")) return Fail("unchanged shortcut was rewritten");
         if (!Taskbar.EnsureShortcut(link, moved, "CeliacCompass.StatsRader")) return Fail("moved EXE did not update the shortcut");

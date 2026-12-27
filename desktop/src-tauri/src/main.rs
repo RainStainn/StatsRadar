@@ -30,8 +30,8 @@ impl App {
     fn root(&self) -> Result<PathBuf, String> { self.root.clone() }
 }
 
-const WITHOUT_HINT_ON: &str = "This Minecraft was already running before StatsRader could be loaded, so Inject is not possible here. Close Minecraft in the Badlion launcher and start it again, then click Inject. If that does not help, quit Badlion completely once (including its icon in the notification area) and open it again.";
-const WITHOUT_HINT_OFF: &str = "This Minecraft was started without StatsRader, so Inject is not possible here. Turn on “Always start Badlion with StatsRader” and restart Minecraft, or open Badlion via “Start Badlion”.";
+const WITHOUT_HINT_ON: &str = "This Minecraft was already running before StatsRadar could be loaded, so Inject is not possible here. Close Minecraft in the Badlion launcher and start it again, then click Inject. If that does not help, quit Badlion completely once (including its icon in the notification area) and open it again.";
+const WITHOUT_HINT_OFF: &str = "This Minecraft was started without StatsRadar, so Inject is not possible here. Turn on “Always start Badlion with StatsRadar” and restart Minecraft, or open Badlion via “Start Badlion”.";
 
 #[tauri::command]
 fn load_settings(app: State<App>) -> Result<AppSettings, String> { settings::load(&app.data()?) }
@@ -39,7 +39,7 @@ fn load_settings(app: State<App>) -> Result<AppSettings, String> { settings::loa
 #[tauri::command]
 fn save_settings(app: State<App>, values: AppSettings) -> Result<String, String> {
     settings::save(&app.data()?, &values)?;
-    Ok("Saved. The active StatsRader version picks up keys and mode automatically after running API requests. Additional server addresses are loaded the next time you activate.".into())
+    Ok("Saved. The active StatsRadar version picks up keys and mode automatically after running API requests. Additional server addresses are loaded the next time you activate.".into())
 }
 
 #[tauri::command]
@@ -53,7 +53,7 @@ fn without_hint(always: bool) -> &'static str { if always { WITHOUT_HINT_ON } el
 async fn game_action(app: State<'_, App>, pid: u32, action: String, values: Option<AppSettings>, always: bool) -> Result<String, String> {
     let (data, root) = (app.data()?, app.root()?);
     if action == "attach" {
-        if games::link_now(&data, pid) == games::Link::WithoutStatsRader { return Err(without_hint(always).into()); }
+        if games::link_now(&data, pid) == games::Link::WithoutStatsRadar { return Err(without_hint(always).into()); }
         if let Some(values) = values { settings::save(&data, &values)?; }
     }
     tauri::async_runtime::spawn_blocking(move || control::request(&data, &root, pid, &action)).await.map_err(|e| e.to_string())?
@@ -99,6 +99,7 @@ async fn check_update(handle: tauri::AppHandle, pending: State<'_, update::Pendi
 async fn install_update(pending: State<'_, update::Pending>) -> Result<(), String> { update::install(&pending).await }
 
 fn main() {
+    // The former name stays in this invisible id, so existing taskbar pins keep working.
     win::set_app_user_model_id("CeliacCompass.StatsRader");
     let data = settings::data_dir();
     let root = data.clone().and_then(|d| payload::ensure(&d));
@@ -111,5 +112,5 @@ fn main() {
         .manage(App { data, root })
         .invoke_handler(tauri::generate_handler![load_settings, save_settings, list_games, without_hint, game_action, start_badlion, get_autostart, set_autostart, check_update, install_update])
         .run(tauri::generate_context!())
-        .expect("StatsRader could not start");
+        .expect("StatsRadar could not start");
 }

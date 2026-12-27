@@ -3,7 +3,7 @@ package local.bedwarstab.forge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 
-/** StatsRader only acts on Hypixel and on the proxy addresses saved in the shared settings (e.g. free.stopthelag.lol). */
+/** StatsRadar only acts on Hypixel and on the proxy addresses saved in the shared settings (e.g. free.stopthelag.lol). */
 final class HypixelGuard {
     private final ModSettings settings;
     HypixelGuard(ModSettings settings) { this.settings = settings; }

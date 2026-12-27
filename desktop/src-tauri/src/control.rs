@@ -29,7 +29,7 @@ fn live(agent: &Properties, pid: u32, started: Option<i64>, now: i64) -> bool {
         && (-1000..15000).contains(&age)
 }
 
-/// True when a StatsRader agent is loaded in this game and answering.
+/// True when a StatsRadar agent is loaded in this game and answering.
 pub fn available(data: &Path, pid: u32) -> bool {
     read(&data.join(format!("control-{pid}")).join("agent.properties"))
         .map(|agent| live(&agent, pid, win::process_start_millis(pid), now_millis()))
@@ -116,7 +116,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("statsrader-{name}-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("statsradar-{name}-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -179,7 +179,7 @@ mod tests {
         let error = request_with(&data, &release, 7, "detach", Duration::from_secs(5), &|| Some(started)).unwrap_err();
         assert!(error.contains("Action failed"));
         agent.join().unwrap();
-        // A game started with another StatsRader version is reported, not silently mixed.
+        // A game started with another StatsRadar version is reported, not silently mixed.
         let mismatch = request_with(&data, &other, 7, "attach", Duration::from_secs(1), &|| Some(started)).unwrap_err();
         assert!(mismatch.contains("Another program version"));
         // A restarted game (different start time) has no live agent.
@@ -188,13 +188,13 @@ mod tests {
         fs::remove_dir_all(data).ok(); fs::remove_dir_all(release).ok(); fs::remove_dir_all(other).ok();
     }
 
-    /// Cross-check against the real Java RuntimeControl (run by tools: STATSRADER_JAVA_AGENT_* variables).
+    /// Cross-check against the real Java RuntimeControl (run by tools: STATSRADAR_JAVA_AGENT_* variables).
     #[test]
     #[ignore]
     fn against_real_java_agent() {
-        let data = PathBuf::from(std::env::var("STATSRADER_JAVA_DATA").unwrap());
-        let release = PathBuf::from(std::env::var("STATSRADER_JAVA_RELEASE").unwrap());
-        let pid: u32 = std::env::var("STATSRADER_JAVA_PID").unwrap().parse().unwrap();
+        let data = PathBuf::from(std::env::var("STATSRADAR_JAVA_DATA").unwrap());
+        let release = PathBuf::from(std::env::var("STATSRADAR_JAVA_RELEASE").unwrap());
+        let pid: u32 = std::env::var("STATSRADAR_JAVA_PID").unwrap().parse().unwrap();
         assert!(available(&data, pid), "Rust must see the Java agent as live (start time and heartbeat match)");
         let answer = request(&data, &release, pid, "attach").unwrap();
         println!("JAVA ANSWER: {answer:?}");

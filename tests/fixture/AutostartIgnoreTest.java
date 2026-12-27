@@ -1,7 +1,7 @@
 import java.nio.file.*;
 
 /**
- * Runs as an ordinary Java program with the account-wide JAVA_TOOL_OPTIONS entry. The StatsRader agent is loaded
+ * Runs as an ordinary Java program with the account-wide JAVA_TOOL_OPTIONS entry. The StatsRadar agent is loaded
  * by the JVM but must leave this program completely alone: no startup thread and no log file.
  */
 public class AutostartIgnoreTest {

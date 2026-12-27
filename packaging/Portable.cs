@@ -12,8 +12,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("StatsRader")]
-[assembly: AssemblyProduct("StatsRader")]
+[assembly: AssemblyTitle("StatsRadar")]
+[assembly: AssemblyProduct("StatsRadar")]
 [assembly: AssemblyDescription("Bedwars Companion for Badlion 1.8.9")]
 [assembly: AssemblyVersion("0.3.2.2")]
 
@@ -57,11 +57,11 @@ internal static class Portable
                             string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BedwarsTab", "app");
                             string root = EnsurePackage(data);
                             ProcessStartInfo start = new ProcessStartInfo(Path.Combine(root, "runtime", "bin", "javaw.exe"));
-                            start.Arguments = "--add-modules jdk.incubator.foreign --enable-native-access=ALL-UNNAMED -Dstatsrader.appId=" + AppId +
+                            start.Arguments = "--add-modules jdk.incubator.foreign --enable-native-access=ALL-UNNAMED -Dstatsradar.appId=" + AppId +
                                 " -jar " + Quote(Path.Combine(root, "dist", "launcher.jar")) + " " + Quote(root);
                             start.WorkingDirectory = root; start.UseShellExecute = false; start.CreateNoWindow = true;
                             // The app itself never loads its own startup agent: even if that agent file were missing,
-                            // the app must still open so the "always start Badlion with StatsRader" setting can be switched off.
+                            // the app must still open so the "always start Badlion with StatsRadar" setting can be switched off.
                             string toolOptions = start.EnvironmentVariables["JAVA_TOOL_OPTIONS"];
                             if (toolOptions != null)
                             {
@@ -100,7 +100,7 @@ internal static class Portable
             {
                 try { Directory.CreateDirectory(args[1]); File.WriteAllText(Path.Combine(args[1], "verification-error.txt"), e.ToString()); } catch { }
             }
-            else MessageBox.Show(e.Message, "StatsRader – Start fehlgeschlagen", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            else MessageBox.Show(e.Message, "StatsRadar – Start fehlgeschlagen", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }
@@ -209,7 +209,7 @@ internal static class Taskbar
 
     internal static void EnsureStartMenuShortcut(string exe, string appId)
     {
-        EnsureShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "StatsRader.lnk"), exe, appId);
+        EnsureShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "StatsRadar.lnk"), exe, appId);
     }
     /// <summary>Creates or repairs the shortcut; returns false when it was already up to date.</summary>
     internal static bool EnsureShortcut(string path, string exe, string appId)
@@ -231,7 +231,7 @@ internal static class Taskbar
             link.SetPath(exe);
             link.SetWorkingDirectory(Path.GetDirectoryName(exe));
             link.SetIconLocation(exe, 0);
-            link.SetDescription("StatsRader – Bedwars Companion");
+            link.SetDescription("StatsRadar – Bedwars Companion");
             IPropertyStore store = (IPropertyStore)link;
             PropVariant value = new PropVariant { vt = VT_LPWSTR, pointer = Marshal.StringToCoTaskMemUni(appId) };
             try { PropertyKey key = AppUserModelId; store.SetValue(ref key, ref value); store.Commit(); }
@@ -309,7 +309,7 @@ internal sealed class GlassSplash : Form
 
     internal GlassSplash()
     {
-        Text = "StatsRader"; ClientSize = new System.Drawing.Size(500, 190);
+        Text = "StatsRadar"; ClientSize = new System.Drawing.Size(500, 190);
         FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen;
         BackColor = System.Drawing.Color.FromArgb(3, 24, 31); DoubleBuffered = true;
         Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -323,7 +323,7 @@ internal sealed class GlassSplash : Form
     {
         try
         {
-            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("statsrader-icon.png"))
+            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("statsradar-icon.png"))
                 return stream == null ? null : new System.Drawing.Bitmap(stream);
         }
         catch { return null; }
@@ -353,7 +353,7 @@ internal sealed class GlassSplash : Form
 
         g.DrawImage(mark, 30, 34, 58, 58);
         using (var title = new System.Drawing.Font("Segoe UI", 24, System.Drawing.FontStyle.Bold))
-        using (var accent = new System.Drawing.SolidBrush(Accent)) g.DrawString("StatsRader", title, accent, 100, 30);
+        using (var accent = new System.Drawing.SolidBrush(Accent)) g.DrawString("StatsRadar", title, accent, 100, 30);
         using (var body = new System.Drawing.Font("Segoe UI", 10))
         using (var text = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(205, 233, 225)))
             g.DrawString("Dein Bedwars Companion wird vorbereitet …", body, text, 104, 74);

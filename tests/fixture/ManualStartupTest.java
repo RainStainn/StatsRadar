@@ -5,6 +5,9 @@ import local.bedwarstab.config.RuntimeControl;
 public class ManualStartupTest {
     public static void main(String[] args) throws Exception {
         Path data = Path.of(System.getProperty("bedwarstab.dataDir")), release = Path.of(args[0]);
+        // No real requests to the public blacklists from this test.
+        Files.createDirectories(data);
+        if (!Files.exists(data.resolve("settings.properties"))) Files.writeString(data.resolve("settings.properties"), "useVega=false\nuseCaramel=false\n");
         awh tab = new awh(); bdc player = new bdc(); awv chat = new awv(); ave.A();
         long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
         while (!RuntimeControl.available(data, ProcessHandle.current().pid()) && System.nanoTime() < deadline) Thread.sleep(50);

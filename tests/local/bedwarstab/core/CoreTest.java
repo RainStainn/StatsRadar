@@ -97,12 +97,33 @@ public final class CoreTest {
             check(tag.error == null && tag.tags.keySet().toString().equals("[" + type[1] + "]"), "Urchin tag " + type[0]);
         }
         for (Blacklists.Provider list : Blacklists.Provider.values()) {
-            Blacklists.Result clear = Blacklists.parse(list, "{\"tags\":[]}");
+            boolean listed = List.of("WATCHER", "VEGA").contains(list.name());
+            Blacklists.Result clear = Blacklists.parse(list, listed ? "{\"success\":true,\"blacklisted\":false}" : "{\"tags\":[]}");
             check(clear.error == null && clear.tags.isEmpty(), "explicitly unlisted: " + list);
-            for (String malformed : new String[]{"{}", "{\"tags\":null}", "{\"tags\":[7]}", "no"})
+            for (String malformed : new String[]{"{}", "{\"data\":{}}", "{\"blacklisted\":null}", "{\"blacklisted\":\"no\"}", "{\"tags\":null}", "{\"tags\":[7]}", "no"})
                 check("?".equals(Blacklists.parse(list, malformed).error), "unknown never unlisted: " + list + " " + malformed);
         }
         check("?".equals(Blacklists.parse(Blacklists.Provider.URCHIN, "{\"tags\":[{\"reason\":\"no type\"}]}").error), "Urchin tag without type");
+        // Real answers of the lists (2026-12-27) and the examples from their documentation.
+        String[][] answers = {
+            {"CARAMEL", "{\"blacklisted\":true,\"tag_count\":1,\"tags\":[{\"id\":4767,\"type\":\"Sniper\",\"reason\":\"x\",\"verified\":false,\"verification\":\"Pending\"}]}", "{SNIPER=false}"},
+            {"CARAMEL", "{\"tags\":[{\"type\":\"Blatant Cheating\",\"verified\":true}]}", "{CHEAT=true}"},
+            {"CARAMEL", "{\"tags\":[{\"type\":\"Botting\",\"verified\":true}]}", "{BOT=true}"},
+            {"VEGA", "{\"success\":true,\"blacklisted\":false,\"data\":{}}", "{}"},
+            {"VEGA", "{\"success\":true,\"blacklisted\":true,\"data\":{\"icon\":\"C/R\",\"type\":\"Cheater/Risky\"}}", "{CHEAT=false}"},
+            {"VEGA", "{\"success\":true,\"blacklisted\":true,\"data\":{\"type\":\"Cheater\"}}", "{CHEAT=true}"},
+            {"VEGA", "{\"success\":true,\"blacklisted\":true,\"data\":{\"type\":\"Other/Risky\"}}", "{CAUTION=false}"},
+            {"VEGA", "{\"success\":true,\"blacklisted\":true,\"data\":{\"type\":\"Risky\"}}", "{CAUTION=true}"},
+            {"WATCHER", "{\"blacklisted\":true,\"entry\":{\"cheats\":[\"killaura\"],\"status\":[\"evidenced\"],\"type\":[\"blatant\"],\"tags\":[\"BC\"]}}", "{CHEAT=true}"},
+            {"WATCHER", "{\"blacklisted\":true,\"entry\":{\"status\":[\"pending\"],\"type\":[\"closet\",\"annoying\"]}}", "{CHEAT=false, CAUTION=false}"},
+            {"WATCHER", "{\"blacklisted\":true,\"entry\":{}}", "{TAG=true}"}};
+        for (String[] answer : answers) {
+            Blacklists.Result result = Blacklists.parse(Blacklists.Provider.valueOf(answer[0]), answer[1]);
+            check(result.error == null && result.tags.toString().equals(answer[2]), answer[0] + " " + answer[1] + " gave " + result.tags + " " + result.error);
+        }
+        check(Blacklists.notFound(Blacklists.Provider.WATCHER, "{\"blacklisted\":false}").error == null && Blacklists.notFound(Blacklists.Provider.VEGA, "{\"success\":false,\"cause\":\"No data found [uuid]\"}").error == null, "404 for a player who is not listed");
+        for (Blacklists.Provider list : Blacklists.Provider.values()) if (list != Blacklists.Provider.URCHIN && list != Blacklists.Provider.XADIA)
+            check(Blacklists.notFound(list, "{\"success\":false,\"cause\":\"Not found\"}").error != null, "a wrong address is never clean: " + list);
         List<String> standard = local.bedwarstab.config.ColumnOrder.DEFAULT, custom = local.bedwarstab.config.ColumnOrder.parse("HP,evil,HP, Name,FKDR");
         check(local.bedwarstab.config.ColumnOrder.parse(null).equals(standard) && local.bedwarstab.config.ColumnOrder.parse("").equals(standard), "default column order");
         check(custom.size() == standard.size() && new HashSet<>(custom).size() == standard.size() && custom.indexOf("HP") < custom.indexOf("Name") && !custom.contains("evil"), "damaged order repaired: " + custom);

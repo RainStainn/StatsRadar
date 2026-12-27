@@ -1,5 +1,5 @@
-//! "Badlion immer mit StatsRader starten": keeps the StatsRader entry in the user's JAVA_TOOL_OPTIONS, so a
-//! Badlion started from its own shortcut loads the agent too. Only the StatsRader entry is added or removed;
+//! "Badlion immer mit StatsRadar starten": keeps the StatsRadar entry in the user's JAVA_TOOL_OPTIONS, so a
+//! Badlion started from its own shortcut loads the agent too. Only the StatsRadar entry is added or removed;
 //! the value keeps its registry type, and Windows is told about the change.
 
 use std::path::Path;

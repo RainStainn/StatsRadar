@@ -5,44 +5,49 @@ import java.util.*;
 import java.util.regex.Pattern;
 
 /**
- * "/statsbw NAME": looks one player up and hands back finished chat lines. {@link #start} and {@link #poll} belong to
+ * "/statsbw NAME" (stats and tags) and "/check NAME" (what each blacklist says): looks one player up and hands back finished chat lines. {@link #start} and {@link #poll} belong to
  * the game thread and never wait; the name lookup runs in the background. Java 8 compatible: shared with the Forge mod.
  */
 final class StatsLookup {
-    static final String COMMAND = "/statsbw";
-    static final String USAGE = StatsService.CHAT_PREFIX + "§7Usage: §f/statsbw <player name>";
+    static final String STATS = "/statsbw", CHECK = "/check";
+    static String usage(String command) { return StatsService.CHAT_PREFIX + "§7Usage: §f" + command + " <player name>"; }
     /** After this time the answer is shown with whatever has arrived. */
     static final long TIMEOUT_MILLIS = 15000;
     private static final int MAX_RUNNING = 5;
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
 
     private static final class Running {
-        final String typed; final long deadline;
+        final String command, typed; final long deadline;
         volatile String name, problem; volatile UUID uuid;
         String color = "§f"; boolean requested;
-        Running(String typed, long deadline) { this.typed = typed; this.name = typed; this.deadline = deadline; }
+        Running(String command, String typed, long deadline) { this.command = command; this.typed = typed; this.name = typed; this.deadline = deadline; }
     }
     private final StatsService service;
     private final List<Running> running = new ArrayList<Running>();
     private final List<String> ready = new ArrayList<String>();
     StatsLookup(StatsService service) { this.service = service; }
 
+    /** The command a chat text starts with, or null for another command or ordinary chat. */
+    static String commandIn(String text) {
+        String first = text == null ? "" : text.trim().split("\\s+")[0];
+        return first.equalsIgnoreCase(STATS) ? STATS : first.equalsIgnoreCase(CHECK) ? CHECK : null;
+    }
     /** The typed name, "" when it is missing or impossible, null when the text is another command or ordinary chat. */
     static String nameIn(String text) {
-        String[] words = text == null ? new String[0] : text.trim().split("\\s+");
-        if (words.length == 0 || !words[0].equalsIgnoreCase(COMMAND)) return null;
+        if (commandIn(text) == null) return null;
+        String[] words = text.trim().split("\\s+");
         return words.length == 2 && NAME.matcher(words[1]).matches() ? words[1] : "";
     }
 
     /** online: the player's UUID when they are in the Tab list (nicked players have no version-4 UUID), else null. */
-    void start(String name, UUID online, String color) {
-        if (name == null || !NAME.matcher(name).matches()) { ready.add(USAGE); return; }
+    void start(String command, String name, UUID online, String color) {
+        if (name == null || !NAME.matcher(name).matches()) { ready.add(usage(command)); return; }
         if (online != null && online.version() != 4 && online.version() != 2) {
-            ready.add(StatsService.CHAT_PREFIX + color + name + " §7is §enicked§7."); return;
+            ready.add(StatsService.CHAT_PREFIX + color + name + " §7is §enicked§7" + (command.equals(CHECK) ? ", so the blacklists cannot be asked." : ".")); return;
         }
-        for (Running other : running) if (other.typed.equalsIgnoreCase(name)) return;
+        for (Running other : running) if (other.command.equals(command) && other.typed.equalsIgnoreCase(name)) return;
         if (running.size() >= MAX_RUNNING) { ready.add(StatsService.CHAT_PREFIX + "§ePlease wait for the other lookups first."); return; }
-        final Running lookup = new Running(name, service.now() + TIMEOUT_MILLIS);
+        final Running lookup = new Running(command, name, service.now() + TIMEOUT_MILLIS);
         running.add(lookup);
         if (online != null && online.version() == 4) { lookup.color = color; lookup.uuid = online; return; }
         Thread thread = new Thread(() -> resolve(lookup), "BedwarsTab-Lookup");
@@ -75,7 +80,8 @@ final class StatsLookup {
             }
             service.requestLookup(lookup.uuid, !lookup.requested);
             lookup.requested = true;
-            List<String> lines = service.lookupLines(lookup.uuid, lookup.color + lookup.name, late);
+            String name = lookup.color + lookup.name;
+            List<String> lines = lookup.command.equals(CHECK) ? service.checkLines(lookup.uuid, name, late) : service.lookupLines(lookup.uuid, name, late);
             if (lines != null) { ready.addAll(lines); iterator.remove(); }
         }
         if (ready.isEmpty()) return Collections.emptyList();

@@ -1,7 +1,7 @@
 [package]
-name = "statsrader"
-version = "0.4.12"
-description = "StatsRader – Bedwars Companion for Badlion 1.8.9"
+name = "statsradar"
+version = "0.4.13"
+description = "StatsRadar – Bedwars Companion for Badlion 1.8.9"
 edition = "2021"
 publish = false
 

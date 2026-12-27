@@ -47,6 +47,8 @@ public class IntegrationTest {
 
     public static void main(String[] args) throws Exception {
         System.setProperty("bedwarstab.dataDir", Path.of(args[0], "state").toString());
+        Files.createDirectories(Path.of(args[0], "state")); // no real requests to the public blacklists from this test
+        Files.writeString(Path.of(args[0], "state/settings.properties"), "useVega=false\nuseCaramel=false\n");
         awh tab = new awh(); bdc player = new bdc();
         if (!tab.a(player).equals("Player")) throw new AssertionError("initial state");
         Boot.agentmain("attach|" + args[0], TestAgent.instrumentation);
@@ -69,7 +71,7 @@ public class IntegrationTest {
         if (chat.forwarded != 1 || menu == null || !menu.getClass().getName().equals("BedwarsTabConfigScreen")) throw new AssertionError("/config did not open locally");
         if (menu.d() || menu.buttons().size() != 7) throw new AssertionError("menu buttons/pause behavior: " + menu.buttons().size());
         // Every page: opens, stays on screen without overlaps at all sizes, Back returns to the start page.
-        int[] buttonCount = {7, 14, 5, 2, 2, 4}, fieldCount = {0, 0, 0, 3, 2, 0};
+        int[] buttonCount = {7, 14, 8, 2, 2, 4}, fieldCount = {0, 0, 0, 4, 2, 0};
         for (int page = 0; page < buttonCount.length; page++) {
             if (page > 0) { menu.click(400 + page); menu = ave.A().m; }
             for (int[] resolution : new int[][]{{320,240},{427,240},{854,480}}) {
@@ -179,6 +181,9 @@ public class IntegrationTest {
         if (chat.forwarded != 1 || ave.A().m != null) throw new AssertionError("/statsbw was sent to the server or left the chat open");
         for (int i = 0; i < 40 && ave.A().q.d().messages.size() == before; i++) { ave.A().s(); Thread.sleep(50); }
         if (!ave.A().q.d().messages.get(before).contains("Usage: §f/statsbw")) throw new AssertionError("/statsbw answer missing in the chat");
+        before = ave.A().q.d().messages.size(); ave.A().a((axu) chat); chat.submit("/check two names", 28);
+        for (int i = 0; i < 40 && ave.A().q.d().messages.size() == before; i++) { ave.A().s(); Thread.sleep(50); }
+        if (chat.forwarded != 1 || ave.A().m != null || !ave.A().q.d().messages.get(before).contains("Usage: §f/check")) throw new AssertionError("/check is not handled locally");
         Boot.agentmain("attach|" + args[0], TestAgent.instrumentation);
         if (!opacity.invoke(null, -1).equals(50)) throw new AssertionError("agent reload forgot saved opacity");
         String second = tab.a(player);

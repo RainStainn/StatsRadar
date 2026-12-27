@@ -7,7 +7,7 @@ import java.nio.file.*;
 import java.util.*;
 
 /**
- * Research only: observes a Lunar Client 1.8.9 game once and writes lunar-probe-<pid>.txt, so StatsRader support
+ * Research only: observes a Lunar Client 1.8.9 game once and writes lunar-probe-<pid>.txt, so StatsRadar support
  * for Lunar can be designed from facts. Never transforms or calls game classes.
  *
  * Privacy: records class names and JVM flags only. Program arguments (which carry the login token) are never read.
@@ -28,13 +28,13 @@ final class LunarProbe {
                     report(instrumentation), StandardCharsets.UTF_8);
             } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             catch (Exception | LinkageError ignored) { }
-        }, "StatsRader-LunarProbe");
+        }, "StatsRadar-LunarProbe");
         thread.setDaemon(true); thread.start();
     }
 
     private static List<String> report(Instrumentation instrumentation) {
         List<String> lines = new ArrayList<>();
-        lines.add("# StatsRader Lunar probe: class names and JVM flags only, no program arguments");
+        lines.add("# StatsRadar Lunar probe: class names and JVM flags only, no program arguments");
         lines.add("java.version=" + System.getProperty("java.version"));
         // JVM flags only; -D values are reduced to their names in case a launcher passes secrets that way.
         for (String flag : ManagementFactory.getRuntimeMXBean().getInputArguments()) {
@@ -60,7 +60,7 @@ final class LunarProbe {
         packages.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(40)
             .forEach(e -> lines.add("package." + e.getKey() + "=" + e.getValue()));
         interesting.stream().limit(200).forEach(name -> lines.add("candidate=" + name));
-        // Member names of the classes StatsRader hooks on Badlion, to learn Lunar's method/field naming.
+        // Member names of the classes StatsRadar hooks on Badlion, to learn Lunar's method/field naming.
         // getDeclared* only reads metadata; no class is initialised and no game code runs.
         Set<String> wanted = Set.of("net.minecraft.client.Minecraft", "net.minecraft.client.gui.GuiPlayerTabOverlay",
             "net.minecraft.client.gui.GuiChat", "net.minecraft.client.gui.GuiNewChat", "net.minecraft.client.gui.GuiIngame",

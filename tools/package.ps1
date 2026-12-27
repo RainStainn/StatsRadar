@@ -58,7 +58,7 @@ foreach ($source in @('temurin-jdk17u-79597447bd94.tar.gz','temurin-build-e6ba7d
 }
 
 $releaseId = Split-Path $releaseRoot -Leaf
-@("Product=StatsRader", "Version=0.3.2-beta.9", "Build=$releaseId", "Platform=Windows x86_64") | Set-Content -LiteralPath (Join-Path $payload 'VERSION.txt') -Encoding utf8
+@("Product=StatsRadar", "Version=0.3.2-beta.9", "Build=$releaseId", "Platform=Windows x86_64") | Set-Content -LiteralPath (Join-Path $payload 'VERSION.txt') -Encoding utf8
 $manifest = Join-Path $packageRoot 'payload.manifest'
 $files = @(Get-ChildItem -LiteralPath $payload -File -Recurse | Sort-Object FullName)
 $manifestLines = foreach ($file in $files) {
@@ -81,14 +81,14 @@ $digestFile = Join-Path $packageRoot 'payload.sha256'
 (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content -LiteralPath $digestFile -Encoding ascii
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (!(Test-Path -LiteralPath $compiler)) { throw '.NET Framework C# compiler missing' }
-$output = Join-Path $publishRoot ('StatsRader-0.3.2-beta.9-' + $releaseId + '-win-x64.exe')
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ "/win32icon:$(Join-Path $projectRoot 'assets\statsrader.ico')" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll "/win32manifest:$(Join-Path $projectRoot 'packaging\portable.manifest')" "/resource:$zip,payload.zip" "/resource:$manifest,payload.manifest" "/resource:$digestFile,payload.sha256" "/resource:$(Join-Path $projectRoot 'assets\statsrader-icon.png'),statsrader-icon.png" "/out:$output" (Join-Path $projectRoot 'packaging\Portable.cs')
+$output = Join-Path $publishRoot ('StatsRadar-0.3.2-beta.9-' + $releaseId + '-win-x64.exe')
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ "/win32icon:$(Join-Path $projectRoot 'assets\statsradar.ico')" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll "/win32manifest:$(Join-Path $projectRoot 'packaging\portable.manifest')" "/resource:$zip,payload.zip" "/resource:$manifest,payload.manifest" "/resource:$digestFile,payload.sha256" "/resource:$(Join-Path $projectRoot 'assets\statsradar-icon.png'),statsradar-icon.png" "/out:$output" (Join-Path $projectRoot 'packaging\Portable.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Portable EXE compilation failed' }
 
 # Taskbar pinning: the Start menu shortcut must carry the same AppUserModelID as the app.
 # Uses a test folder only; the real Start menu is never touched by the build.
 $shortcutRoot = Join-Path $packageRoot 'shortcut test'
-$movedExe = Join-Path $shortcutRoot 'Moved\StatsRader.exe'
+$movedExe = Join-Path $shortcutRoot 'Moved\StatsRadar.exe'
 New-Item -ItemType Directory -Path (Split-Path $movedExe -Parent) -Force | Out-Null
 Set-Content -LiteralPath $movedExe -Value 'placeholder' -Encoding ascii
 $shortcutTest = Join-Path $packageRoot 'ShortcutTest.exe'
@@ -98,15 +98,15 @@ if ($LASTEXITCODE -ne 0) { throw 'Shortcut test compilation failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Shortcut test failed' }
 # Independent check through the Windows shell itself.
 $shell = New-Object -ComObject Shell.Application
-$shortcutId = $shell.NameSpace($shortcutRoot).ParseName('StatsRader.lnk').ExtendedProperty('System.AppUserModel.ID')
-$shortcutTarget = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $shortcutRoot 'StatsRader.lnk')).TargetPath
+$shortcutId = $shell.NameSpace($shortcutRoot).ParseName('StatsRadar.lnk').ExtendedProperty('System.AppUserModel.ID')
+$shortcutTarget = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $shortcutRoot 'StatsRadar.lnk')).TargetPath
 if ($shortcutId -ne 'CeliacCompass.StatsRader' -or $shortcutTarget -ne $movedExe) { throw "Windows reads a wrong shortcut: '$shortcutId' -> '$shortcutTarget'" }
-Write-Output 'PASS: Windows shell reports the StatsRader AppUserModelID and the current EXE on the shortcut'
+Write-Output 'PASS: Windows shell reports the StatsRadar AppUserModelID and the current EXE on the shortcut'
 
 # Test the shipped EXE from a new directory, with spaces/Unicode, not from the source checkout.
 $relocated = Join-Path $packageRoot 'Empfaenger Test ü'
 New-Item -ItemType Directory -Path $relocated -Force | Out-Null
-$copiedExe = Join-Path $relocated 'StatsRader.exe'; Copy-Item -LiteralPath $output -Destination $copiedExe
+$copiedExe = Join-Path $relocated 'StatsRadar.exe'; Copy-Item -LiteralPath $output -Destination $copiedExe
 $testCache = Join-Path $relocated 'Clean App Cache'
 $process = Start-Process -FilePath $copiedExe -ArgumentList @('--verify-package', ('"' + $testCache + '"')) -WindowStyle Hidden -PassThru -Wait
 if ($process.ExitCode -ne 0) { throw "Portable extraction failed; inspect $testCache" }
@@ -118,7 +118,7 @@ try {
     $env:JAVA_HOME = ''
     $env:PATH = Join-Path $env:WINDIR 'System32'
     # Same Java flags as Portable.cs, so the taskbar ID is verified with the shipped runtime.
-    & $runtimeJava '--add-modules' 'jdk.incubator.foreign' '--enable-native-access=ALL-UNNAMED' '-Dstatsrader.appId=CeliacCompass.StatsRader' '-Dfile.encoding=UTF-8' '-Djava.awt.headless=true' -jar (Join-Path $installed 'dist\launcher.jar') --self-check
+    & $runtimeJava '--add-modules' 'jdk.incubator.foreign' '--enable-native-access=ALL-UNNAMED' '-Dstatsradar.appId=CeliacCompass.StatsRader' '-Dfile.encoding=UTF-8' '-Djava.awt.headless=true' -jar (Join-Path $installed 'dist\launcher.jar') --self-check
     if ($LASTEXITCODE -ne 0) { throw 'Bundled runtime self-check failed' }
     $fixtureRoot = Get-ChildItem -LiteralPath (Join-Path $projectRoot 'build') -Directory -Filter 'test-*' | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'classes\ManualStartupTest.class') } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (!$fixtureRoot) { throw 'Integration fixture missing; run tools\build.ps1 -Candidate first.' }
@@ -136,9 +136,9 @@ $second = Start-Process -FilePath $copiedExe -ArgumentList @('--verify-package',
 if ($second.ExitCode -ne 0 -or [IO.File]::ReadAllText((Join-Path $testCache 'verified-path.txt')) -ne $installed -or [IO.File]::ReadAllText($settingsSentinel) -ne 'sentinel=preserve-local-user-settings') { throw 'Portable reuse/settings preservation failed' }
 $sha = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash.ToLowerInvariant()
 ($sha + '  ' + (Split-Path $output -Leaf)) | Set-Content -LiteralPath ($output + '.sha256') -Encoding ascii
-$shareFile = Join-Path $publishRoot 'StatsRader-Portable.exe'
+$shareFile = Join-Path $publishRoot 'StatsRadar-Portable.exe'
 Copy-Item -LiteralPath $output -Destination $shareFile -Force
-($sha + '  StatsRader-Portable.exe') | Set-Content -LiteralPath ($shareFile + '.sha256') -Encoding ascii
+($sha + '  StatsRadar-Portable.exe') | Set-Content -LiteralPath ($shareFile + '.sha256') -Encoding ascii
 Copy-Item -LiteralPath (Join-Path $projectRoot 'packaging\README-Portable.txt') -Destination (Join-Path $publishRoot 'README.txt') -Force
 $output | Set-Content -LiteralPath (Join-Path $publishRoot 'latest.txt') -Encoding utf8
 Write-Output "PASS: single EXE extraction, moved path with Unicode, bundled Java without JAVA_HOME/PATH, cache reuse and settings preservation."

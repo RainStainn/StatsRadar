@@ -37,8 +37,8 @@ public final class ModStats implements AutoCloseable {
     }
     /** Chat line for a player blacklisted for cheating; null while unknown, "" when there is nothing to report. */
     public String cheaterLine(UUID uuid, String coloredName) { return service.cheaterLine(uuid, coloredName); }
-    /** "/statsbw NAME", see StatsLookup: start on the game thread, then print what {@link #lookupLines} returns. */
-    public void startLookup(String name, UUID online, String color) { lookups.start(name, online, color); }
+    /** "/statsbw NAME" or "/check NAME" (command: with the slash), see StatsLookup: start on the game thread, then print what {@link #lookupLines} returns. */
+    public void startLookup(String command, String name, UUID online, String color) { lookups.start(command, name, online, color); }
     public List<String> lookupLines() { return lookups.poll(); }
     /** "pending", "npc", "nick_or_unavailable" or an error state. */
     public String alertState(UUID uuid) { return service.alertState(uuid); }
@@ -62,7 +62,7 @@ public final class ModStats implements AutoCloseable {
     public boolean moveColumn(String column, int step) throws IOException { return service.moveColumn(column, step); }
 
     public static String prestige(long stars) { return Prestige.format(stars); }
-    /** "[StatsRader] " in front of every chat line of the mod. */
+    /** "[StatsRadar] " in front of every chat line of the mod. */
     public static final String CHAT_PREFIX = StatsService.CHAT_PREFIX;
     /** A player's Tab name colour from the team's registered name and prefix. */
     public static String teamColor(String registeredName, String prefix) { return StatsService.teamColor(registeredName, prefix); }

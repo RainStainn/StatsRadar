@@ -53,17 +53,17 @@ public class PortableStartupTest {
             byte[] gate = agent.getInputStream(agent.getJarEntry("local/bedwarstab/PremainGate.class")).readAllBytes();
             if (((gate[6] & 0xFF) << 8 | (gate[7] & 0xFF)) != 52) throw new AssertionError("gate is not Java 8 bytecode");
         }
-        // A running Minecraft started without StatsRader is recognised before Inject fails.
+        // A running Minecraft started without StatsRadar is recognised before Inject fails.
         Path data = Files.createDirectories(test.resolve("game data"));
         java.time.Instant now = java.time.Instant.now(), started = now.minusSeconds(60);
         long pid = 999_999_001L;
         if (Launcher.link(data, pid, now.minusSeconds(3), now) != Launcher.GameLink.STARTING) throw new AssertionError("fresh game reported too early");
-        if (Launcher.link(data, pid, started, now) != Launcher.GameLink.WITHOUT_STATSRADER) throw new AssertionError("game without StatsRader not recognised");
+        if (Launcher.link(data, pid, started, now) != Launcher.GameLink.WITHOUT_STATSRADAR) throw new AssertionError("game without StatsRadar not recognised");
         Path log = data.resolve("startup-" + pid + ".log"); Files.writeString(log, "Startup agent loaded");
         Files.setLastModifiedTime(log, java.nio.file.attribute.FileTime.from(started.minusSeconds(3600)));
-        if (Launcher.link(data, pid, started, now) != Launcher.GameLink.WITHOUT_STATSRADER) throw new AssertionError("old log of a reused PID counted");
+        if (Launcher.link(data, pid, started, now) != Launcher.GameLink.WITHOUT_STATSRADAR) throw new AssertionError("old log of a reused PID counted");
         Files.setLastModifiedTime(log, java.nio.file.attribute.FileTime.from(started.plusSeconds(1)));
-        if (Launcher.link(data, pid, started, now) != Launcher.GameLink.STARTING) throw new AssertionError("game with StatsRader still loading misreported");
+        if (Launcher.link(data, pid, started, now) != Launcher.GameLink.STARTING) throw new AssertionError("game with StatsRadar still loading misreported");
         System.out.println("PASS: portable startup paths, custom Badlion discovery, existing-client detection, settings preservation, account-wide start option and game link state");
     }
 }

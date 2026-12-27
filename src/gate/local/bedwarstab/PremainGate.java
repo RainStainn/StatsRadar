@@ -5,7 +5,7 @@ import java.lang.instrument.Instrumentation;
 /**
  * Premain-Class of agent.jar, compiled for Java 8 on purpose.
  *
- * With "always start Badlion with StatsRader", JAVA_TOOL_OPTIONS loads agent.jar into every Java program of the
+ * With "always start Badlion with StatsRadar", JAVA_TOOL_OPTIONS loads agent.jar into every Java program of the
  * Windows account, including Java 8 ones (e.g. Forge 1.8.9). The real agent (Boot) is Java 17 bytecode; a Java 8 JVM
  * that tried to load it would abort with "processing of -javaagent failed". This gate keeps every older JVM untouched
  * and never lets an exception escape, because a failing premain stops the whole program.

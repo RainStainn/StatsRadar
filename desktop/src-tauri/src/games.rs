@@ -1,4 +1,4 @@
-//! Running Badlion games and whether StatsRader can connect to them.
+//! Running Badlion games and whether StatsRadar can connect to them.
 
 use std::fs;
 use std::path::Path;
@@ -15,8 +15,8 @@ pub enum Link {
     Ready,
     /// Just started, or the agent is loaded and Minecraft is still loading.
     Starting,
-    /// Started without StatsRader; Badlion's attach lock makes Inject impossible until Minecraft restarts.
-    WithoutStatsRader,
+    /// Started without StatsRadar; Badlion's attach lock makes Inject impossible until Minecraft restarts.
+    WithoutStatsRadar,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -47,13 +47,13 @@ pub fn link_now(data: &Path, pid: u32) -> Link {
 }
 
 /// The startup agent writes startup-<pid>.log as soon as Java starts. Without it (and once the game is older
-/// than 20 s) the game runs without StatsRader. The log must be newer than the process, so a reused PID never counts.
+/// than 20 s) the game runs without StatsRadar. The log must be newer than the process, so a reused PID never counts.
 pub fn link(available: bool, started: Option<i64>, startup_log: Option<i64>, now: i64) -> Link {
     if available { return Link::Ready; }
     let Some(started) = started else { return Link::Starting };
     if now - started < 20_000 { return Link::Starting; }
     if startup_log.map_or(false, |log| log > started - 5_000) { return Link::Starting; }
-    Link::WithoutStatsRader
+    Link::WithoutStatsRadar
 }
 
 #[cfg(test)]
@@ -65,9 +65,9 @@ mod tests {
         let now = 1_000_000_000;
         assert_eq!(link(true, Some(now - 60_000), None, now), Link::Ready);
         assert_eq!(link(false, Some(now - 3_000), None, now), Link::Starting);
-        assert_eq!(link(false, Some(now - 60_000), None, now), Link::WithoutStatsRader);
+        assert_eq!(link(false, Some(now - 60_000), None, now), Link::WithoutStatsRadar);
         assert_eq!(link(false, Some(now - 60_000), Some(now - 59_000), now), Link::Starting);
-        assert_eq!(link(false, Some(now - 60_000), Some(now - 3_600_000), now), Link::WithoutStatsRader, "old log of a reused PID");
+        assert_eq!(link(false, Some(now - 60_000), Some(now - 3_600_000), now), Link::WithoutStatsRadar, "old log of a reused PID");
         assert_eq!(link(false, None, None, now), Link::Starting);
     }
 

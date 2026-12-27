@@ -41,7 +41,7 @@ public final class BedwarsTabConfigScreen extends axu {
         left = (l - panel) / 2;
         String[] labels = Bridge.config(-1);
         int nametag = nametagIndex(labels), rows;
-        if (page == KEYS) { fieldLabels = keyLabels(); rows = fieldLabels.length; }
+        if (page == KEYS) { fieldLabels = keyLabels(); rows = 1 + fieldLabels.length / 2; }
         else if (page == ALERTS) { fieldLabels = ALERT_LABELS; rows = 2; }
         else if (page == COLUMNS) rows = (nametag + 1) / 2;
         else if (page == BLACKLISTS) rows = 1 + (labels.length - nametag - 1) / 2;
@@ -100,9 +100,8 @@ public final class BedwarsTabConfigScreen extends axu {
     private void fields() {
         avw[] old = fields;
         fields = new avw[page == KEYS || page == ALERTS ? fieldLabels.length : 0];
-        int label = page == KEYS ? 104 : 76;
         for (int which = 0; which < fields.length; which++) {
-            avw field = new avw(300 + which, q, left + label, top + which * ROW + 1, panel - label - 1, 18);
+            avw field = new avw(300 + which, q, fieldX(which), fieldY(which), fieldWidth(which), 18);
             field.f(page == KEYS ? 600 : 7);
             field.a(which < old.length ? old[which].b() : page == KEYS ? "" : Bridge.alert(which, null));
             if (which < old.length) field.b(old[which].m());
@@ -110,6 +109,10 @@ public final class BedwarsTabConfigScreen extends axu {
             color(which, valid(which));
         }
     }
+    /** Keys: Hypixel in the first row, then two per row with the name inside the empty field. Limits: name on the left. */
+    private int fieldX(int which) { return page != KEYS ? left + 76 : left + 1 + (which > 0 && which % 2 == 0 ? (panel - 8) / 2 + 8 : 0); }
+    private int fieldY(int which) { return top + (page == KEYS ? (which + 1) / 2 : which) * ROW + 1; }
+    private int fieldWidth(int which) { return page != KEYS ? panel - 77 : (which == 0 ? panel : (panel - 8) / 2) - 2; }
     /** The switches are: Tab columns, nametag stats, one per blacklist; the status line is last. */
     private static int nametagIndex(String[] labels) {
         for (int index = 0; index < labels.length; index++) if (labels[index].startsWith("Nametag")) return index;
@@ -123,14 +126,15 @@ public final class BedwarsTabConfigScreen extends axu {
 
     public void a(int mouseX, int mouseY, float partialTicks) {
         c();
-        a(q, "§a§lSTATSRADER §f– " + TITLES[page], l / 2, top - 18, 0xFFFFFF);
+        a(q, "§a§lSTATSRADAR §f– " + TITLES[page], l / 2, top - 18, 0xFFFFFF);
         String[] current = Bridge.config(-1);
         a(q, choosingKey ? CHOOSING_HINT : current[current.length - 1], l / 2, statusY, 0xAAAAAA);
         a(q, HINTS[page], l / 2, statusY + 12, 0xAAAAAA);
         super.a(mouseX, mouseY, partialTicks);
         for (int which = 0; which < fields.length; which++) {
-            q.a(fieldLabels[which], (float) left, (float) (top + which * ROW + 6), 0xE0E0E0);
             fields[which].g();
+            if (page != KEYS) q.a(fieldLabels[which], (float) left, (float) (fieldY(which) + 5), 0xE0E0E0);
+            else if (fields[which].b().isEmpty()) q.a(fieldLabels[which], (float) (fieldX(which) + (fields[which].m() ? 12 : 4)), (float) (fieldY(which) + 5), 0xA0A0A0);
         }
     }
     protected void a(avs button) {

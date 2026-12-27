@@ -61,17 +61,17 @@ public class AutoWhoAlertTest {
             @SuppressWarnings("unchecked") List<String> sent = (List<String>) player.getClass().getField("sent").get(player);
             check(sent.equals(List.of("/who")), "the round start still sends only /who");
             check(messages.size() == 4, "qualifying players and both nicks are alerted: " + messages);
-            check(messages.stream().map(AutoWhoAlertTest::plain).anyMatch(s -> s.startsWith("[StatsRader] StarPlayer 2.00/[450✫]") && !s.contains("[Aqua]")), "stars alert: StatsRader prefix, name, FKDR and stars, no team label");
-            check(messages.stream().map(AutoWhoAlertTest::plain).anyMatch(s -> s.startsWith("[StatsRader] HighFkdr 6.00/[300✫]")), "FKDR alert: StatsRader prefix, name, FKDR and stars");
-            check(messages.stream().anyMatch(s -> s.startsWith("§8[§aStatsRader§8] §bStarPlayer ")) && messages.stream().anyMatch(s -> s.startsWith("§8[§aStatsRader§8] §cHighFkdr ")),
+            check(messages.stream().map(AutoWhoAlertTest::plain).anyMatch(s -> s.startsWith("[StatsRadar] StarPlayer 2.00/[450✫]") && !s.contains("[Aqua]")), "stars alert: StatsRadar prefix, name, FKDR and stars, no team label");
+            check(messages.stream().map(AutoWhoAlertTest::plain).anyMatch(s -> s.startsWith("[StatsRadar] HighFkdr 6.00/[300✫]")), "FKDR alert: StatsRadar prefix, name, FKDR and stars");
+            check(messages.stream().anyMatch(s -> s.startsWith("§8[§aStatsRadar§8] §bStarPlayer ")) && messages.stream().anyMatch(s -> s.startsWith("§8[§aStatsRadar§8] §cHighFkdr ")),
                 "player names use their team colour: " + messages);
             String expected = StatsService.fkdrColor(60, 10) + "6.00§7/" + Prestige.format(300);
             check(messages.stream().anyMatch(s -> s.contains(expected)), "alert uses the Tab list's FKDR colour and prestige colours: " + messages);
             check(messages.stream().noneMatch(s -> s.contains("ExactlyAtLimit")), "strict thresholds exclude exactly 400 stars and FKDR 5");
-            check(messages.stream().anyMatch(s -> s.startsWith("§8[§aStatsRader§8] §aHiddenPlayer ") && plain(s).endsWith("is nicked.")), "Hypixel's missing player profile triggers a nick chat message");
-            check(messages.stream().anyMatch(s -> plain(s).equals("[StatsRader] Nicked is nicked.")), "a nick's non-version-4 UUID triggers a nick chat message without an API call");
+            check(messages.stream().anyMatch(s -> s.startsWith("§8[§aStatsRadar§8] §aHiddenPlayer ") && plain(s).endsWith("is nicked.")), "Hypixel's missing player profile triggers a nick chat message");
+            check(messages.stream().anyMatch(s -> plain(s).equals("[StatsRadar] Nicked is nicked.")), "a nick's non-version-4 UUID triggers a nick chat message without an API call");
             check(messages.stream().noneMatch(s -> s.contains("ShopNpc")), "NPCs (version-2 UUIDs) are never reported");
-            check(apiCalls.get() == 4, "nick and NPC UUIDs are never sent to the API: " + apiCalls.get());
+            check(apiCalls.get() == 12, "four real players at Hypixel and the two public blacklists; nick and NPC UUIDs are never sent to the API: " + apiCalls.get());
             tickFor(who, mc, stats, 700);
             check(messages(mc).size() == 4, "stats and nick alerts are each announced only once in a round");
             check(sentHistory(mc).isEmpty(), "alerts appear in the chat window, never in the arrow-key history: " + sentHistory(mc));
@@ -94,7 +94,7 @@ public class AutoWhoAlertTest {
         Path root = Files.createTempDirectory(base, "cheater-");
         Properties settings = new Properties(); settings.setProperty("hypixelKey", "test-only"); settings.setProperty("urchinKey", "u"); settings.setProperty("xadiaKey", "x");
         for (DisplaySettings.Category category : DisplaySettings.Category.values()) settings.setProperty(category.key, "false");
-        DisplaySettings.write(root, settings);
+        settings.setProperty("useVega", "false"); settings.setProperty("useCaramel", "false"); DisplaySettings.write(root, settings);
         java.util.concurrent.atomic.AtomicLong skew = new java.util.concurrent.atomic.AtomicLong();
         AtomicInteger failures = new AtomicInteger(1);
         try (StatsService stats = new StatsService(root, (url, header, key) -> {
@@ -117,14 +117,14 @@ public class AutoWhoAlertTest {
             players.add(info(loader, "Clean", NICK, "green"));
             tickFor(who, mc, stats, 2600); // the match sidebar of the first part is still there
             List<String> plain = messages(mc).stream().map(AutoWhoAlertTest::plain).toList();
-            check(plain.equals(List.of("[StatsRader] StrongCheater 2.00/[450✫] is blacklisted: CHEAT UX SNIPER U")), "one line with stats and every tag; snipers and clean players are not announced: " + plain);
-            check(messages(mc).get(0).startsWith("§8[§aStatsRader§8] §bStrongCheater "), "team colour");
+            check(plain.equals(List.of("[StatsRadar] StrongCheater 2.00/[450✫] is blacklisted: CHEAT UX SNIPER U")), "one line with stats and every tag; snipers and clean players are not announced: " + plain);
+            check(messages(mc).get(0).startsWith("§8[§aStatsRadar§8] §bStrongCheater "), "team colour");
             skew.set(61000); tickFor(who, mc, stats, 700);
             plain = messages(mc).stream().map(AutoWhoAlertTest::plain).toList();
-            check(plain.size() == 2 && plain.get(1).equals("[StatsRader] LateCheater 1.00/[50✫] is blacklisted: CHEAT X"), "a list that failed is asked again: " + plain);
+            check(plain.size() == 2 && plain.get(1).equals("[StatsRadar] LateCheater 1.00/[50✫] is blacklisted: CHEAT X"), "a list that failed is asked again: " + plain);
             tickFor(who, mc, stats, 700); check(messages(mc).size() == 2, "each cheater is announced once");
             who.lookup(mc, "/statsbw strongcheater", "strongcheater"); tickFor(who, mc, stats, 700);
-            check(messages(mc).size() == 6 && messages(mc).get(2).endsWith("§bStrongCheater") && plain(messages(mc).get(5)).equals("[StatsRader] Blacklist: CHEAT UX SNIPER U"), "/statsbw prints the lobby player: " + messages(mc));
+            check(messages(mc).size() == 6 && messages(mc).get(2).endsWith("§bStrongCheater") && plain(messages(mc).get(5)).equals("[StatsRadar] Blacklist: CHEAT UX SNIPER U"), "/statsbw prints the lobby player: " + messages(mc));
             check(sentHistory(mc).equals(List.of("/statsbw strongcheater")), "the typed command can be recalled with the arrow keys");
             who.close();
         }

@@ -6,16 +6,16 @@ import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Optional account-wide setting: keeps the StatsRader entry in the user's JAVA_TOOL_OPTIONS, so Badlion started
+ * Optional account-wide setting: keeps the StatsRadar entry in the user's JAVA_TOOL_OPTIONS, so Badlion started
  * from its own shortcut loads the agent too and Inject works without starting Badlion from this app.
  *
- * Only the StatsRader entry is added or removed; other content of the variable is kept. The value is handed to
+ * Only the StatsRadar entry is added or removed; other content of the variable is kept. The value is handed to
  * PowerShell through an environment variable, never inside the command text. Windows is notified of the change,
  * so programs started afterwards see it (an already running Badlion must be closed completely first).
  */
 final class AutostartSetting {
     static final String VARIABLE = "JAVA_TOOL_OPTIONS";
-    private static final String VALUE = "STATSRADER_VALUE";
+    private static final String VALUE = "STATSRADAR_VALUE";
     private AutostartSetting() { }
 
     static boolean enabled() throws IOException { return BadlionStartup.hasAutostart(read()); }

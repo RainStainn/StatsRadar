@@ -55,7 +55,7 @@ public final class StatsService implements AutoCloseable {
             requests = new ThreadPoolExecutor(2, 2, 0, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(32),
                 r -> { Thread thread = new Thread(r, "BedwarsTab-" + provider.title); thread.setDaemon(true); return thread; });
         }
-        boolean active() { return on && !credential.isEmpty(); }
+        boolean active() { return on && (!credential.isEmpty() || !provider.needsKey()); }
     }
     static final class Entry {
         volatile String bw = "§8BW:…";
@@ -87,7 +87,7 @@ public final class StatsService implements AutoCloseable {
         });
         for (Blacklists.Provider provider : Blacklists.Provider.values()) {
             ListState list = lists[provider.ordinal()] = new ListState(provider);
-            list.credential = p.getProperty(provider.setting, "").trim();
+            list.credential = provider.key(p);
             list.on = Boolean.parseBoolean(p.getProperty(provider.toggle, "true"));
         }
         // Separate workers per provider: a request waiting for a blacklist's slower pace never holds up Hypixel stats.
@@ -187,6 +187,47 @@ public final class StatsService implements AutoCloseable {
                 lines.add(CHAT_PREFIX + statList(entry.stats, Category.WINS, Category.FINAL_KILLS, Category.BEDS_BROKEN));
             } else lines.add(CHAT_PREFIX + coloredName + "§7: " + lookupProblem(state));
             lines.add(CHAT_PREFIX + "§7Blacklist: " + lookupTags(entry));
+            return lines;
+        }
+    }
+    /**
+     * The answer to /check: one line per blacklist with tags or a problem, the others summed up, and one result. Null while a list is still loading. A
+     * player without reports is never called clean, and a list that did not answer is always named.
+     */
+    List<String> checkLines(UUID uuid, String coloredName, boolean late) {
+        synchronized (cache) {
+            Entry entry = cache.get(uuid);
+            if (!late && (entry == null || alertState(uuid).equals("pending") || listsDue(entry, clock.getAsLong()))) return null;
+            AlertStats stats = alertStats(uuid);
+            List<String> lines = new ArrayList<>();
+            lines.add(CHAT_PREFIX + "§7Check: " + coloredName + (stats == null ? "" : " " + stats.coloredText()));
+            boolean asked = false, complete = true, reported = false, confirmed = false;
+            StringBuilder clean = new StringBuilder(), skipped = new StringBuilder();
+            for (ListState list : lists) {
+                Blacklists.Result result = entry == null ? null : entry.lists[list.provider.ordinal()];
+                String answer;
+                if (!list.active()) { skipped.append(skipped.length() == 0 ? "" : ", ").append(list.provider.title); continue; }
+                asked = true;
+                if (result == null || result.error != null) {
+                    complete = false;
+                    answer = result == null ? "§eno answer in time" : result.error.equals("AUTH") ? "§ckey rejected"
+                        : result.error.equals("LIMIT") ? "§erequest limit reached" : "§enot available (" + result.error + ")";
+                } else if (result.tags.isEmpty()) { clean.append(clean.length() == 0 ? "" : ", ").append(list.provider.title); continue; }
+                else {
+                    Boolean cheat = result.tags.get(Blacklists.Kind.CHEAT);
+                    reported |= cheat != null; confirmed |= cheat != null && cheat;
+                    StringBuilder tags = new StringBuilder();
+                    for (Map.Entry<Blacklists.Kind, Boolean> tag : result.tags.entrySet())
+                        tags.append(tags.length() == 0 ? "" : "§7, ").append(tag.getKey().color).append(tag.getKey().name()).append("§r").append(tag.getValue() ? "" : " §7(unverified)");
+                    answer = tags.toString();
+                }
+                lines.add(CHAT_PREFIX + "§7" + list.provider.title + ": " + answer);
+            }
+            if (clean.length() > 0) lines.add(CHAT_PREFIX + "§7No tags: " + clean);
+            if (skipped.length() > 0) lines.add(CHAT_PREFIX + "§8Not asked (off or no key): " + skipped);
+            lines.add(CHAT_PREFIX + "§7Result: " + (!asked ? "§enot checked – turn on a blacklist in /config → Blacklists"
+                : confirmed ? "§creported for cheating" : reported ? "§ereported for cheating, but not verified"
+                : !complete ? "§enot fully checked, try again soon" : "§ano cheating reports §7(no proof of fair play)"));
             return lines;
         }
     }
@@ -430,12 +471,12 @@ public final class StatsService implements AutoCloseable {
         try {
             if (!awaitPermit(list.gate, list.provider.paceMillis)) return;
             String address = Blacklists.address(list.provider, uuid);
-            Reply r = transport.fetch(address, "X-API-Key", credential);
+            Reply r = transport.fetch(address, list.provider.header(), list.provider.headerValue(credential));
             // A late answer for a replaced key must not touch the new key's state.
             if (closed || !credential.equals(list.credential)) return;
             long completed = clock.getAsLong(); updateGate(list.gate, r, completed);
             Blacklists.Result result = r.code == 200 ? Blacklists.parse(list.provider, r.body)
-                : r.code == 404 ? Blacklists.Result.of(Collections.<Blacklists.Kind, Boolean>emptyMap()) : Blacklists.Result.error(label(r.code));
+                : r.code == 404 ? Blacklists.notFound(list.provider, r.body) : Blacklists.Result.error(label(r.code));
             listResult(list, credential, entry, result, list.gate.invalidKey ? Long.MAX_VALUE
                 : Math.max(completed + (result.error == null ? 300000 : 60000), list.gate.until));
         } catch (Exception e) {
@@ -486,7 +527,7 @@ public final class StatsService implements AutoCloseable {
             boolean hypixelChanged = !newHypixel.equals(hypixelKey), listChanged = false;
             for (ListState list : lists) {
                 list.on = Boolean.parseBoolean(p.getProperty(list.provider.toggle, "true"));
-                String credential = p.getProperty(list.provider.setting, "").trim();
+                String credential = list.provider.key(p);
                 if (credential.equals(list.credential)) continue;
                 listChanged = true;
                 synchronized (cache) {
@@ -508,8 +549,8 @@ public final class StatsService implements AutoCloseable {
             log("API settings reloaded (values omitted)");
         } catch (IOException | RuntimeException ignored) { /* Retain working credentials if a file read fails. */ }
     }
-    /** Start of every StatsRader chat line, so it is clear the message is local and comes from StatsRader. */
-    static final String CHAT_PREFIX = "§8[§aStatsRader§8] ";
+    /** Start of every StatsRadar chat line, so it is clear the message is local and comes from StatsRadar. */
+    static final String CHAT_PREFIX = "§8[§aStatsRadar§8] ";
     /**
      * The colour a player's name has in the Tab list: the last colour code of the team prefix, else the colour
      * named by the team (Hypixel's "Red", "Blue", …), else white.
@@ -531,15 +572,15 @@ public final class StatsService implements AutoCloseable {
     /** "Urchin (U): ON"; the letter is the one shown behind a tag in the Tab column. */
     String listLabel(int index) {
         ListState list = lists[index];
-        return list.provider.title + " (" + list.provider.letter + "): " + (!list.on ? "§cOFF" : list.credential.isEmpty() ? "§eno key" : "§aON");
+        return list.provider.title + " (" + list.provider.letter + "): " + (!list.on ? "§cOFF" : list.active() ? "§aON" : "§eno key");
     }
     void toggleList(int index) throws IOException {
         ListState list = lists[index]; boolean next = !list.on;
         DisplaySettings.update(settingsRoot, p -> p.setProperty(list.provider.toggle, Boolean.toString(next)));
         list.on = next;
     }
-    /** Keys that can be entered in /config: 0 is Hypixel, then every blacklist. */
-    static int credentialCount() { return listCount() + 1; }
+    /** Keys that can be entered in /config: 0 is Hypixel, then every blacklist that needs one. */
+    static int credentialCount() { return Blacklists.Provider.keyCount() + 1; }
     /** Name and whether a value is saved. The value itself is never returned. */
     String credentialLabel(int which) {
         Blacklists.Provider provider = which == 0 ? null : Blacklists.Provider.values()[which - 1];
@@ -677,12 +718,14 @@ public final class StatsService implements AutoCloseable {
             }
             conn.setConnectTimeout(5000); conn.setReadTimeout(5000); conn.setInstanceFollowRedirects(false);
             if (!header.isEmpty()) conn.setRequestProperty(header, key);
-            conn.setRequestProperty("User-Agent", "StatsRader/0.4.12");
+            conn.setRequestProperty("User-Agent", "StatsRadar/0.4.13");
             conn.setRequestProperty("Accept", "application/json");
             int code = conn.getResponseCode();
             String body = "";
-            if (code == 200) {
-                try (InputStream stream = conn.getInputStream()) {
+            // A 404 body tells "player not listed" from "address not found".
+            InputStream answer = code == 200 ? conn.getInputStream() : code == 404 ? conn.getErrorStream() : null;
+            if (answer != null) {
+                try (InputStream stream = answer) {
                     ByteArrayOutputStream buffer = new ByteArrayOutputStream();
                     byte[] chunk = new byte[8192]; long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
                     int count;

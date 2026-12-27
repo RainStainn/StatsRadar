@@ -1,5 +1,5 @@
 //! Java `.properties` files, byte-for-byte compatible with `java.util.Properties` read and written through a
-//! UTF-8 `Reader`/`Writer` (which is how the Java side of StatsRader stores `settings.properties` and the
+//! UTF-8 `Reader`/`Writer` (which is how the Java side of StatsRadar stores `settings.properties` and the
 //! control files). Entry order is kept, so unrelated settings survive a save unchanged.
 
 #[derive(Debug, Clone, Default, PartialEq)]

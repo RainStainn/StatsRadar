@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>StatsRader</title>
+  <title>StatsRadar</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -11,7 +11,7 @@
     <!-- Title bar: the empty area drags the window, double-click maximizes. -->
     <header class="titlebar" data-tauri-drag-region>
       <img class="app-icon" src="assets/logo.png" alt="" data-tauri-drag-region>
-      <span class="app-name" data-tauri-drag-region>StatsRader</span>
+      <span class="app-name" data-tauri-drag-region>StatsRadar</span>
       <div class="controls">
         <button class="ctl" id="minimize" aria-label="Minimize" title="Minimize">
           <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5h10"/></svg>
@@ -57,9 +57,9 @@
 
           <label class="switch-row">
             <span class="switch-text">
-              <span class="switch-label">Always start Badlion with StatsRader</span>
+              <span class="switch-label">Always start Badlion with StatsRadar</span>
               <span class="hint">Also from Badlion's own shortcut. Applies to all Java programs of your Windows account,
-                so turn it off before removing StatsRader.</span>
+                so turn it off before removing StatsRadar.</span>
             </span>
             <input type="checkbox" id="always" role="switch">
             <span class="switch" aria-hidden="true"></span>
@@ -78,10 +78,17 @@
             </label>
             <label class="field"><span>Proxy <em>optional</em></span><input type="text" id="aliases" placeholder="free.stopthelag.lol" spellcheck="false" title="Additional Hypixel addresses, separated by commas"></label>
           </div>
-          <div class="pair">
-            <label class="field"><span>Urchin key <em>optional</em></span><input type="password" id="urchin" autocomplete="off" spellcheck="false"></label>
-            <label class="field"><span>Xadia key <em>optional</em></span><input type="password" id="xadia" autocomplete="off" spellcheck="false"></label>
-          </div>
+          <details class="more">
+            <summary>Blacklist keys <em>optional</em></summary>
+            <div class="pair">
+              <label class="field"><span>Urchin key</span><input type="password" id="urchin" autocomplete="off" spellcheck="false"></label>
+              <label class="field"><span>Xadia key</span><input type="password" id="xadia" autocomplete="off" spellcheck="false"></label>
+            </div>
+            <div class="pair">
+              <label class="field"><span>Watcher key</span><input type="password" id="watcher" autocomplete="off" spellcheck="false"></label>
+            </div>
+            <p class="hint">Vega and Caramel work without a key. Switch lists on or off in game with /config.</p>
+          </details>
           <div class="row save-row">
             <p class="hint grow">Stored only on this PC.</p>
             <button class="btn" id="save">Save</button>

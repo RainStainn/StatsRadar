@@ -55,7 +55,7 @@ pub fn write_atomic(target: &Path, text: &str) -> Result<(), String> {
 
 pub fn timestamp() -> String {
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    format!("written by StatsRader at {secs}")
+    format!("written by StatsRadar at {secs}")
 }
 
 /// What the app window shows and edits.
@@ -65,6 +65,8 @@ pub struct AppSettings {
     pub urchin: String,
     #[serde(default)]
     pub xadia: String,
+    #[serde(default)]
+    pub watcher: String,
     pub mode: String,
     pub aliases: String,
 }
@@ -76,6 +78,7 @@ pub fn load(dir: &Path) -> Result<AppSettings, String> {
         hypixel: p.get_or("hypixelKey", "").to_string(),
         urchin: p.get_or("urchinKey", "").to_string(),
         xadia: p.get_or("xadiaKey", "").to_string(),
+        watcher: p.get_or("watcherKey", "").to_string(),
         mode,
         aliases: p.get_or("hypixelAliases", "").to_string(),
     })
@@ -84,7 +87,7 @@ pub fn load(dir: &Path) -> Result<AppSettings, String> {
 /// Same rules as Blacklists.normalize in the in-game part. Errors never contain the value.
 fn key(name: &str, input: &str) -> Result<String, String> {
     let value = input.trim();
-    // Urchin and Xadia also hand out a ready-made Cubelify URL; take the key out of it.
+    // Some lists also hand out a ready-made Cubelify URL; take the key out of it.
     let value = match value.find("?key=").or_else(|| value.find("&key=")) {
         Some(at) if value.contains("://") => value[at + 5..].split('&').next().unwrap_or(""),
         _ => value,
@@ -100,12 +103,13 @@ pub fn save(dir: &Path, settings: &AppSettings) -> Result<(), String> {
     let lists = [
         ("urchinKey", key("Urchin", &settings.urchin)?),
         ("xadiaKey", key("Xadia", &settings.xadia)?),
+        ("watcherKey", key("Watcher", &settings.watcher)?),
     ];
     update(dir, |p| {
         p.set("hypixelKey", &hypixel);
         for (name, value) in &lists { p.set(name, value); }
-        // Retired lists, the links only existed in a test build.
-        for name in ["seraphKey", "antisniperLink", "caramelLink", "winstreakLink"] { p.remove(name); }
+        // Retired lists; all but the first only existed in test builds.
+        for name in ["seraphKey", "antisniperLink", "caramelLink", "winstreakLink", "antisniperKey", "zumoKey", "astrusKey"] { p.remove(name); }
         p.set("mode", &settings.mode);
         p.set("hypixelAliases", &aliases);
         Ok(())
@@ -121,7 +125,7 @@ mod tests {
     use super::*;
 
     fn temp_dir() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("statsrader-settings-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("statsradar-settings-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -159,10 +163,12 @@ mod tests {
     #[test]
     fn blacklist_keys_are_checked() {
         let dir = temp_dir();
-        let good = AppSettings { mode: "overall".into(), urchin: " u-1 ".into(), xadia: "https://xadia.club/cubelify?key=x-1&id={{id}}".into(), ..AppSettings::default() };
+        let good = AppSettings { mode: "overall".into(), urchin: " u-1 ".into(), xadia: "https://xadia.club/cubelify?key=x-1&id={{id}}".into(),
+            watcher: "w-1".into(), ..AppSettings::default() };
         save(&dir, &good).unwrap();
         let s = load(&dir).unwrap();
         assert_eq!((s.urchin.as_str(), s.xadia.as_str()), ("u-1", "x-1"));
+        assert_eq!(s.watcher, "w-1");
         for wrong in ["https://a.example", "two words", "secret-ä"] {
             let error = save(&dir, &AppSettings { mode: "overall".into(), urchin: wrong.into(), ..AppSettings::default() }).unwrap_err();
             assert_eq!(error, "Urchin: this is not a valid key"); // never the value itself

@@ -22,7 +22,7 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.ReflectionHelper;
 
 /**
- * Replaces the Tab list with the StatsRader table (same layout as the Badlion version) through Forge's
+ * Replaces the Tab list with the StatsRadar table (same layout as the Badlion version) through Forge's
  * PLAYER_LIST overlay event. Falls back to the vanilla list on any problem, so Tab never disappears.
  */
 final class TabRenderer {
@@ -49,7 +49,7 @@ final class TabRenderer {
             render(event.resolution.getScaledWidth(), event.resolution.getScaledHeight(), scoreboard, objective, players, table(players, selection));
             event.setCanceled(true);
         } catch (RuntimeException | LinkageError failure) {
-            StatsRaderMod.LOG.warn("Tab table failed, showing the normal list: {}", failure.getClass().getSimpleName());
+            StatsRadarMod.LOG.warn("Tab table failed, showing the normal list: {}", failure.getClass().getSimpleName());
         }
     }
 

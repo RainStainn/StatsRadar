@@ -1,5 +1,5 @@
 param([switch]$SkipJava, [string]$Notes = '')
-# Builds the StatsRader desktop app (Rust/Tauri) with the in-game Java part embedded:
+# Builds the StatsRadar desktop app (Rust/Tauri) with the in-game Java part embedded:
 #   1. Java in-game part: build and full test suite (tools\build.ps1), unless -SkipJava
 #   2. Embed its four jars into the Rust app
 #   3. Rust tests, then the signed per-user installer
@@ -42,7 +42,7 @@ try {
 } finally { Pop-Location }
 
 $nsis = Join-Path $projectRoot 'desktop\src-tauri\target\release\bundle\nsis'
-$setupName = "StatsRader_${version}_x64-setup.exe"
+$setupName = "StatsRadar_${version}_x64-setup.exe"
 $setup = Join-Path $nsis $setupName
 if (!(Test-Path -LiteralPath $setup) -or !(Test-Path -LiteralPath "$setup.sig")) { throw "Signierter Installer fehlt: $setup" }
 $publish = Join-Path $projectRoot 'publish'
@@ -59,7 +59,7 @@ $latest = [ordered]@{
     platforms = [ordered]@{
         'windows-x86_64' = [ordered]@{
             signature = (Get-Content -LiteralPath "$setup.sig" -Raw).Trim()
-            url = "https://github.com/RainStainn/StatsRader/releases/download/v$version/$setupName"
+            url = "https://github.com/RainStainn/StatsRadar/releases/download/v$version/$setupName"
         }
     }
 }
@@ -70,7 +70,7 @@ try {
     & cargo test --quiet published_installer_matches_the_built_in_public_key -- --ignored
     if ($LASTEXITCODE -ne 0) { throw 'Installer-Signatur passt nicht zum oeffentlichen Schluessel der App' }
 } finally { Pop-Location }
-Write-Output "PASS: StatsRader $version"
+Write-Output "PASS: StatsRadar $version"
 Write-Output "Installer: $(Join-Path $publish $setupName)"
 Write-Output "Size MiB: $([Math]::Round((Get-Item -LiteralPath $setup).Length / 1MB, 1))"
 Write-Output "SHA256: $sha"

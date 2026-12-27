@@ -1,4 +1,4 @@
-//! The in-game part of StatsRader (Java, runs inside Minecraft's own Java): four small jars embedded in the EXE.
+//! The in-game part of StatsRadar (Java, runs inside Minecraft's own Java): four small jars embedded in the EXE.
 //! They are written once per version to `%LOCALAPPDATA%\BedwarsTab\app\r-<hash>\dist`, the folder the
 //! startup agent is pointed at. A running game keeps its folder; a new version gets a new one.
 
@@ -48,7 +48,7 @@ mod tests {
 
     #[test]
     fn writes_all_jars_once_and_reuses_the_folder() {
-        let data = std::env::temp_dir().join(format!("statsrader-payload-{}", uuid::Uuid::new_v4()));
+        let data = std::env::temp_dir().join(format!("statsradar-payload-{}", uuid::Uuid::new_v4()));
         let root = ensure(&data).unwrap();
         assert!(!root.to_string_lossy().starts_with(r"\\?\"));
         for (name, bytes) in JARS { assert_eq!(fs::read(root.join("dist").join(name)).unwrap(), bytes); }

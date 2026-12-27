@@ -12,6 +12,9 @@ public class StartupTest {
         chat.submit("/config", 28);
         if (chat.forwarded != 0 || ave.A().m == null) throw new AssertionError("startup did not install local config menu");
         Path data = Path.of(System.getProperty("bedwarstab.dataDir"));
+        // No real requests to the public blacklists from this test.
+        Files.createDirectories(data);
+        if (!Files.exists(data.resolve("settings.properties"))) Files.writeString(data.resolve("settings.properties"), "useVega=false\nuseCaramel=false\n");
         Path log = data.resolve("startup-" + ProcessHandle.current().pid() + ".log");
         while ((!Files.exists(log) || !Files.readString(log).contains("Startup activation completed")) && System.nanoTime() < deadline) Thread.sleep(50);
         if (!Files.readString(log).contains("Startup activation completed")) throw new AssertionError("missing startup diagnosis");

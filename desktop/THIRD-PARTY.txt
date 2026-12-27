@@ -1,4 +1,4 @@
-﻿StatsRader desktop app (0.4+) – third-party components
+﻿StatsRadar desktop app (0.4+) – third-party components
 =======================================================
 
 The EXE is built with Rust and Tauri and uses the WebView2 runtime that is part of Windows.

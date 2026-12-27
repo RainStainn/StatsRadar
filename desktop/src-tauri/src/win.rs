@@ -1,4 +1,4 @@
-//! The few Windows functions StatsRader needs, wrapped safely.
+//! The few Windows functions StatsRadar needs, wrapped safely.
 
 use std::fs::File;
 use std::os::windows::io::AsRawHandle;
@@ -88,7 +88,7 @@ impl Drop for FileLock {
     }
 }
 
-/// Same taskbar identity as the former Java app: an existing pinned StatsRader icon or Start menu
+/// Same taskbar identity as the former Java app: an existing pinned StatsRadar icon or Start menu
 /// shortcut keeps grouping with this app. Must run before the first window is created.
 pub fn set_app_user_model_id(id: &str) {
     let wide: Vec<u16> = id.encode_utf16().chain(std::iter::once(0)).collect();
@@ -117,17 +117,17 @@ mod tests {
         assert!(started <= now && now - started < 600_000, "started {started}, now {now}");
     }
 
-    /// Cross-check: prints the start time of STATSRADER_PID so tools can compare it with Java's value.
+    /// Cross-check: prints the start time of STATSRADAR_PID so tools can compare it with Java's value.
     #[test]
     #[ignore]
     fn start_time_of_env_pid() {
-        let pid: u32 = std::env::var("STATSRADER_PID").unwrap().parse().unwrap();
+        let pid: u32 = std::env::var("STATSRADAR_PID").unwrap().parse().unwrap();
         println!("RUST_START_MILLIS={}", process_start_millis(pid).unwrap());
     }
 
     #[test]
     fn lock_is_exclusive_until_dropped() {
-        let dir = std::env::temp_dir().join(format!("statsrader-lock-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("statsradar-lock-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("settings.lock");
         let open = || std::fs::OpenOptions::new().create(true).write(true).open(&path).unwrap();

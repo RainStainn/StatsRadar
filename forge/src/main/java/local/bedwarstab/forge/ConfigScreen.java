@@ -47,7 +47,7 @@ final class ConfigScreen extends GuiScreen {
         left = (width - panel) / 2;
         String[] labels = settings.action(-1);
         int nametag = nametagIndex(labels), rows;
-        if (page == KEYS) { fieldLabels = keyLabels(); rows = fieldLabels.length; }
+        if (page == KEYS) { fieldLabels = keyLabels(); rows = 1 + fieldLabels.length / 2; }
         else if (page == ALERTS) { fieldLabels = ALERT_LABELS; rows = 2; }
         else if (page == COLUMNS) rows = (nametag + 1) / 2;
         else if (page == BLACKLISTS) rows = 1 + (labels.length - nametag - 1) / 2;
@@ -106,9 +106,8 @@ final class ConfigScreen extends GuiScreen {
     private void fields() {
         GuiTextField[] old = fields;
         fields = new GuiTextField[page == KEYS || page == ALERTS ? fieldLabels.length : 0];
-        int label = page == KEYS ? 104 : 76;
         for (int which = 0; which < fields.length; which++) {
-            GuiTextField field = new GuiTextField(300 + which, fontRendererObj, left + label, top + which * ROW + 1, panel - label - 1, 18);
+            GuiTextField field = new GuiTextField(300 + which, fontRendererObj, fieldX(which), fieldY(which), fieldWidth(which), 18);
             field.setMaxStringLength(page == KEYS ? 600 : 7);
             field.setText(which < old.length ? old[which].getText() : page == KEYS ? "" : settings.alert(which, null));
             if (which < old.length) field.setFocused(old[which].isFocused());
@@ -116,6 +115,10 @@ final class ConfigScreen extends GuiScreen {
             color(which, valid(which));
         }
     }
+    /** Keys: Hypixel in the first row, then two per row with the name inside the empty field. Limits: name on the left. */
+    private int fieldX(int which) { return page != KEYS ? left + 76 : left + 1 + (which > 0 && which % 2 == 0 ? (panel - 8) / 2 + 8 : 0); }
+    private int fieldY(int which) { return top + (page == KEYS ? (which + 1) / 2 : which) * ROW + 1; }
+    private int fieldWidth(int which) { return page != KEYS ? panel - 77 : (which == 0 ? panel : (panel - 8) / 2) - 2; }
     /** The switches are: Tab columns, nametag stats, one per blacklist; the status line is last. */
     private static int nametagIndex(String[] labels) {
         for (int index = 0; index < labels.length; index++) if (labels[index].startsWith("Nametag")) return index;
@@ -129,14 +132,16 @@ final class ConfigScreen extends GuiScreen {
 
     @Override public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         drawDefaultBackground();
-        drawCenteredString(fontRendererObj, "§a§lSTATSRADER §f– " + TITLES[page], width / 2, top - 18, 0xFFFFFF);
+        drawCenteredString(fontRendererObj, "§a§lSTATSRADAR §f– " + TITLES[page], width / 2, top - 18, 0xFFFFFF);
         String[] current = settings.action(-1);
         drawCenteredString(fontRendererObj, choosingKey ? CHOOSING_HINT : current[current.length - 1], width / 2, statusY, 0xAAAAAA);
         drawCenteredString(fontRendererObj, HINTS[page], width / 2, statusY + 12, 0xAAAAAA);
         super.drawScreen(mouseX, mouseY, partialTicks);
         for (int which = 0; which < fields.length; which++) {
-            fontRendererObj.drawStringWithShadow(fieldLabels[which], (float) left, (float) (top + which * ROW + 6), 0xE0E0E0);
             fields[which].drawTextBox();
+            if (page != KEYS) fontRendererObj.drawStringWithShadow(fieldLabels[which], (float) left, (float) (fieldY(which) + 5), 0xE0E0E0);
+            else if (fields[which].getText().isEmpty())
+                fontRendererObj.drawStringWithShadow(fieldLabels[which], (float) (fieldX(which) + (fields[which].isFocused() ? 12 : 4)), (float) (fieldY(which) + 5), 0xA0A0A0);
         }
     }
     @Override protected void actionPerformed(GuiButton button) {

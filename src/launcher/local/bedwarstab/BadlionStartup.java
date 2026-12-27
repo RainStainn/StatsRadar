@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 import local.bedwarstab.config.DisplaySettings;
 
 /**
- * Starts Badlion with the StatsRader startup agent. Badlion launches Minecraft with -XX:+DisableAttachMechanism,
+ * Starts Badlion with the StatsRadar startup agent. Badlion launches Minecraft with -XX:+DisableAttachMechanism,
  * so the agent must be handed to Java at startup through JAVA_TOOL_OPTIONS. The client itself is never modified.
  */
 final class BadlionStartup {
@@ -37,7 +37,7 @@ final class BadlionStartup {
         "\\s*\"-Dbedwarstab\\.manualActivation=true\"( \"-Dbedwarstab\\.autostart=true\")? \"-javaagent:[^\"]*\"");
     static final String AUTOSTART_FLAG = "\"-Dbedwarstab.autostart=true\"";
 
-    /** For a Badlion started by this app. Replaces an older StatsRader entry, so the agent is never loaded twice. */
+    /** For a Badlion started by this app. Replaces an older StatsRadar entry, so the agent is never loaded twice. */
     static String startupOptions(Path distribution, String previous) throws IOException {
         return join(withoutOwnEntry(previous), entry(distribution, false));
     }
