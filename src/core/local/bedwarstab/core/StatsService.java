@@ -814,7 +814,7 @@ public final class StatsService implements AutoCloseable {
             }
             conn.setConnectTimeout(5000); conn.setReadTimeout(5000); conn.setInstanceFollowRedirects(false);
             if (!header.isEmpty()) conn.setRequestProperty(header, key);
-            conn.setRequestProperty("User-Agent", "StatsRadar/1.0.0");
+            conn.setRequestProperty("User-Agent", "StatsRadar/1.0.1");
             conn.setRequestProperty("Accept", "application/json");
             int code = conn.getResponseCode();
             String body = "";
