@@ -93,7 +93,6 @@ h3 { font-size: 17px; margin: 0 0 8px; }
 .versions ul { margin: 0 0 24px; padding-left: 18px; color: var(--muted); font-size: 14px; flex: 1; }
 .versions .btn { align-self: flex-start; }
 .versions article .btn:not(.primary) { background: #1f1f1f; }
-.tag { font-size: 12px; font-weight: 600; color: var(--accent); margin-left: 6px; vertical-align: 2px; }
 
 .steps-grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 48px; align-items: start; }
 .steps { counter-reset: step; list-style: none; padding: 0; margin: 0 0 28px; }

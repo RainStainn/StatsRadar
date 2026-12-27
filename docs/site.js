@@ -24,5 +24,5 @@
   set("#download-app, [data-download='app']", app);
   set("#download-forge, [data-download='forge']", forge);
   if (app) document.getElementById("app-version").textContent = `Windows app ${app.version}`;
-  if (forge) document.getElementById("forge-version").textContent = `Forge mod ${forge.version} (beta)`;
+  if (forge) document.getElementById("forge-version").textContent = `Forge mod ${forge.version}`;
 })();

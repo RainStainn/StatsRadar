@@ -13,7 +13,7 @@ About 3 MB, installs for your Windows account only (no admin rights), with a Sta
 
 Since version 0.4 the app is written in Rust (Tauri) and starts in well under a second. It no longer ships Java, because Minecraft brings its own. Requirements: Windows 10/11 (64-bit, WebView2 is already included), Badlion and Minecraft **1.8.9**.
 
-**Forge 1.8.9 instead of Badlion?** The Forge mod `StatsRadar-Forge-….jar` (beta) is on the [Releases](https://github.com/RainStainn/StatsRadar/releases) page too; see [forge/README.md](forge/README.md).
+**Forge 1.8.9 instead of Badlion?** The Forge mod `StatsRadar-Forge-….jar` is on the [Releases](https://github.com/RainStainn/StatsRadar/releases) page too; see [forge/README.md](forge/README.md).
 
 You only need the installer from Releases. The folders here contain source code, tests, artwork and build tools for development.
 
@@ -72,7 +72,7 @@ Hypixel keys are used for stats requests to Hypixel. Every active blacklist is a
 
 ## Status
 
-Experimental beta for Badlion 1.8.9. The automated tests pass; client updates can change the integration.
+Made for Badlion 1.8.9. A Badlion update can change the integration; if something stops working, check for a new version.
 
 The installer is not code-signed yet, so Windows SmartScreen may ask once ("More info" → "Run anyway"). Every download comes with a SHA-256 file for comparison. Updates are additionally signed with the StatsRadar update key.
 
