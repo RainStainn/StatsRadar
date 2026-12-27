@@ -12,13 +12,14 @@ public final class ColumnOrder {
     public static final String SETTING = "columnOrder", STARS = "Tag", NAME = "Name", PING = "Ping", HP = "HP";
     /** Table header of every column in the original order; these names are also what is stored. */
     public static final List<String> DEFAULT = Collections.unmodifiableList(Arrays.asList(STARS, NAME, "FKDR", "BBLR", "WLR",
-        "Wins", "Finals", "F. Deaths", "Beds", "B. Lost", "KDR", PING, "Blacklist", HP));
+        "Wins", "WS", "Finals", "F. Deaths", "Beds", "B. Lost", "KDR", PING, "Blacklist", HP));
     private ColumnOrder() { }
 
     public static String header(Category category) {
         switch (category) {
             case STARS: return STARS;
             case WINS: return "Wins";
+            case WINSTREAK: return "WS";
             case FINAL_KILLS: return "Finals";
             case FINAL_DEATHS: return "F. Deaths";
             case BEDS_BROKEN: return "Beds";

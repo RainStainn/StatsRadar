@@ -174,7 +174,7 @@ public class WorkerTest {
             List<String> lines = finish(lookup, service);
             List<String> plain = lines.stream().map(s -> s.replaceAll("§.", "")).toList();
             check(plain.equals(List.of("[StatsRadar] [0✫] RealName", "[StatsRadar] FKDR 4.00  WLR ∞  BBLR 0.00  KDR 0.00",
-                "[StatsRadar] Wins 7  Finals 12  Beds 0", "[StatsRadar] Blacklist: CHEAT X")), "stats and tags in the chat: " + plain);
+                "[StatsRadar] Wins 7  WS ?  Finals 12  Beds 0", "[StatsRadar] Blacklist: CHEAT X")), "stats and tags in the chat: " + plain);
             check(lines.get(1).contains("§7FKDR §a4.00") && names.get() == 1, "Tab colours; the same name twice is one lookup");
             lookup.start(StatsLookup.STATS, "RealName", FIRST, "§b"); lines = finish(lookup, service);
             check(lines.get(0).endsWith("§bRealName") && names.get() == 1 && stats.get() == 1, "a player in the lobby needs no name lookup, recent stats are reused");

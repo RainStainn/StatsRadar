@@ -71,7 +71,7 @@ public class IntegrationTest {
         if (chat.forwarded != 1 || menu == null || !menu.getClass().getName().equals("BedwarsTabConfigScreen")) throw new AssertionError("/config did not open locally");
         if (menu.d() || menu.buttons().size() != 7) throw new AssertionError("menu buttons/pause behavior: " + menu.buttons().size());
         // Every page: opens, stays on screen without overlaps at all sizes, Back returns to the start page.
-        int[] buttonCount = {7, 14, 8, 2, 2, 4}, fieldCount = {0, 0, 0, 4, 2, 0};
+        int[] buttonCount = {7, 15, 8, 2, 4, 4}, fieldCount = {0, 0, 0, 4, 2, 0};
         for (int page = 0; page < buttonCount.length; page++) {
             if (page > 0) { menu.click(400 + page); menu = ave.A().m; }
             for (int[] resolution : new int[][]{{320,240},{427,240},{854,480}}) {
@@ -98,14 +98,14 @@ public class IntegrationTest {
                 if (a != b && new java.awt.Rectangle(a.h, a.i, a.width, a.height).intersects(new java.awt.Rectangle(b.h, b.i, b.width, b.height))) throw new AssertionError("column order overlaps");
             }
         }
-        if (!order(menu).equals("Tag,Name,FKDR,BBLR,Wins,Ping,Blacklist,HP")) throw new AssertionError("default column order: " + order(menu));
+        if (!order(menu).equals("Tag,Name,FKDR,BBLR,Wins,WS,Ping,Blacklist,HP")) throw new AssertionError("default column order: " + order(menu));
         menu.click(110); if (!order(menu).startsWith("Tag,Name")) throw new AssertionError("moved without a selection");
-        menu.click(507); menu.click(110); menu.key(203); menu.key(203);
-        if (!order(menu).equals("Tag,Name,FKDR,BBLR,HP,Wins,Ping,Blacklist") || !Files.readString(Path.of(args[0], "state/settings.properties")).contains("columnOrder=Tag,Name,FKDR,BBLR,WLR,HP,Wins,")) throw new AssertionError("column not moved or saved: " + order(menu));
+        menu.click(508); menu.click(110); menu.key(203); menu.key(203); menu.key(203);
+        if (!order(menu).equals("Tag,Name,FKDR,BBLR,HP,Wins,WS,Ping,Blacklist") || !Files.readString(Path.of(args[0], "state/settings.properties")).contains("columnOrder=Tag,Name,FKDR,BBLR,WLR,HP,Wins,")) throw new AssertionError("column not moved or saved: " + order(menu));
         menu.click(500); menu.click(110); menu.key(203);
         if (!order(menu).startsWith("Tag,Name")) throw new AssertionError("moved past the edge");
         menu.click(112); if (!order(menu).endsWith("Ping,Blacklist,HP")) throw new AssertionError("reset");
-        menu.click(102); menu = ave.A().m; if (menu.buttons().size() != 14) throw new AssertionError("Back from column order");
+        menu.click(102); menu = ave.A().m; if (menu.buttons().size() != 15) throw new AssertionError("Back from column order");
         menu.key(1); menu = ave.A().m;
         // Keys: a paste is saved and hidden at once, an invalid key stays for correcting, "-" removes.
         Path keyFile = Path.of(args[0], "state/settings.properties");
@@ -143,6 +143,12 @@ public class IntegrationTest {
         if (!bridge.invoke(null, 0, null).equals("300") || !fields[0].b().equals("300999")) throw new AssertionError("invalid limit was saved or cleared");
         for (int i = 0; i < 3; i++) menu.type('\0', 14);
         menu.type('\r', 28);
+        // The two extra chat switches are on the same page.
+        avs neighbors = menu.buttons().stream().filter(b -> b.j.startsWith("Neighbor teams")).findFirst().orElseThrow();
+        if (!neighbors.j.endsWith("§aON")) throw new AssertionError("neighbor teams are on by default: " + neighbors.j);
+        menu.click(neighbors.k);
+        if (!neighbors.j.endsWith("§cOFF") || !Files.readString(settingsFile).contains("showNeighbors=false")) throw new AssertionError("neighbor switch not saved: " + neighbors.j);
+        menu.click(neighbors.k);
         var opacity = Class.forName("local.bedwarstab.bridge.Bridge", false, null).getMethod("background", int.class);
         if (!opacity.invoke(null, -1).equals(100)) throw new AssertionError("default background changed");
         menu.click(102); menu = ave.A().m; menu.click(405); menu = ave.A().m;
@@ -163,7 +169,7 @@ public class IntegrationTest {
         if (!menu.buttons().stream().filter(b -> b.k == 200).findFirst().orElseThrow().j.contains("50 %")) throw new AssertionError("reopened menu forgot opacity");
         // Disable the four default columns, then verify the live callback has no suffix.
         menu.click(102); menu = ave.A().m; menu.click(401); menu = ave.A().m;
-        for (int category : new int[]{0, 1, 2, 9, 10}) menu.click(category);
+        for (int category : new int[]{0, 1, 2, 9, 10, 11}) menu.click(category);
         if (!tab.a(player).equals("Player")) throw new AssertionError("disabled categories still visible");
         java.util.Properties saved = new java.util.Properties();
         try (var reader = Files.newBufferedReader(Path.of(args[0], "state/settings.properties"))) { saved.load(reader); }
@@ -184,6 +190,10 @@ public class IntegrationTest {
         before = ave.A().q.d().messages.size(); ave.A().a((axu) chat); chat.submit("/check two names", 28);
         for (int i = 0; i < 40 && ave.A().q.d().messages.size() == before; i++) { ave.A().s(); Thread.sleep(50); }
         if (chat.forwarded != 1 || ave.A().m != null || !ave.A().q.d().messages.get(before).contains("Usage: §f/check")) throw new AssertionError("/check is not handled locally");
+        // A note may contain spaces and must never reach the server either.
+        before = ave.A().q.d().messages.size(); ave.A().a((axu) chat); chat.submit("/srnote", 28);
+        for (int i = 0; i < 40 && ave.A().q.d().messages.size() == before; i++) { ave.A().s(); Thread.sleep(50); }
+        if (chat.forwarded != 1 || !ave.A().q.d().messages.get(before).contains("Usage: §f/srnote")) throw new AssertionError("/srnote is not handled locally");
         Boot.agentmain("attach|" + args[0], TestAgent.instrumentation);
         if (!opacity.invoke(null, -1).equals(50)) throw new AssertionError("agent reload forgot saved opacity");
         String second = tab.a(player);

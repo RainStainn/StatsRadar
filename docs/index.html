@@ -65,7 +65,7 @@
     <section id="features" class="section">
       <h2>What it does</h2>
       <div class="features">
-        <div><h3>A real stats table</h3><p>Press Tab and every player gets a row: stars, FKDR, BBLR, WLR, wins, finals, beds and KDR. You choose the columns and their order.</p></div>
+        <div><h3>A real stats table</h3><p>Press Tab and every player gets a row: stars, FKDR, BBLR, WLR, wins, winstreak, finals, beds and KDR. You choose the columns and their order.</p></div>
         <div><h3>Prestige colours</h3><p>Stars appear in Hypixel's prestige colours, from grey 1–99 stars up to 10,000+. Stat values are coloured by tier.</p></div>
         <div><h3>Lobby alerts</h3><p>When the match starts, nicked players, blacklisted cheaters and players above your limits get a line in your chat. 400 stars or FKDR 5 by default; type your own in <code>/config</code>.</p></div>
         <div><h3>Nametags</h3><p>An extra line with stars and FKDR above other players' names. Switch it on or off in <code>/config</code>.</p></div>
@@ -156,6 +156,9 @@
           <tr><td><code>/config</code></td><td>Pages for columns and their order, blacklists, API keys, alerts and appearance, plus the menu key. Changes save immediately.</td></tr>
           <tr><td><code>/statsbw &lt;player&gt;</code></td><td>Show any player's Bed Wars stats and blacklist tags in your chat.</td></tr>
           <tr><td><code>/check &lt;player&gt;</code></td><td>Ask your blacklists whether a player is reported for cheating.</td></tr>
+          <tr><td><code>/srnote &lt;player&gt; &lt;note&gt;</code></td><td>Save your own note about a player, only on your PC. It appears when you meet them again; <code>-</code> as the note removes it.</td></tr>
+          <tr><td><em>Neighbor teams</em></td><td>When a round starts, the stats of the two teams next to yours appear in your chat.</td></tr>
+          <tr><td><em>Stats in chat</em></td><td>Stars and FKDR in front of messages from players in your lobby, visible only to you. Switch both off in <code>/config</code> → <em>Lobby alerts</em>.</td></tr>
           <tr><td><em>Menu key</em></td><td>Click <em>Menu key</em> in <code>/config</code> and press a key. That key then opens and closes the settings while you play. Backspace removes it.</td></tr>
           <tr><td><code>/statsradar key &lt;key&gt;</code></td><td>Save your Hypixel API key (Forge mod).</td></tr>
           <tr><td><code>/statsradar urchin &lt;key&gt;</code></td><td>Save your Urchin key (Forge mod).</td></tr>
@@ -169,7 +172,7 @@
     <section id="privacy" class="section two">
       <div>
         <h2>Privacy</h2>
-        <p>Your keys stay on your PC and are never shown again in game. StatsRadar asks the Hypixel API and the blacklists you set up for the players in your game and those you look up. For <code>/statsbw</code> and <code>/check</code>, the name of a player who is not in your lobby is sent to Mojang to find their account. Nothing else is sent anywhere.</p>
+        <p>Your keys stay on your PC and are never shown again in game. StatsRadar asks the Hypixel API and the blacklists you set up for the players in your game and those you look up. For <code>/statsbw</code>, <code>/check</code> and <code>/srnote</code>, the name of a player who is not in your lobby is sent to Mojang to find their account. Your notes stay on your PC. Nothing else is sent anywhere.</p>
       </div>
       <div>
         <h2>Hypixel rules</h2>

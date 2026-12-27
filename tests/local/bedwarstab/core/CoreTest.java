@@ -19,7 +19,7 @@ public final class CoreTest {
         String overall = StatsService.parseBedwars(player, "overall", true);
         check(overall.contains("§f[123✫]") && overall.contains("7.50") && overall.contains("20 W"), "overall calculation");
         check(StatsService.parseBedwars(player, "eight_two", false).contains("2.50"), "mode-specific stats");
-        check(!StatsService.parseBedwars(player, "overall", false).contains(" W"), "hide wins");
+        check(!StatsService.parseBedwars(player, "overall", false).contains("20 W"), "hide wins");
         check(StatsService.parseBedwars("{\"success\":true,\"player\":null}", "overall", true).contains("NICK/?"), "unknown player");
         check(StatsService.parseBedwars("{\"success\":false}", "overall", true).contains("?"), "API failure distinct from zero");
         check(StatsService.parseBedwars("not-json", "overall", true).contains("?"), "malformed stats");
@@ -129,7 +129,7 @@ public final class CoreTest {
         check(custom.size() == standard.size() && new HashSet<>(custom).size() == standard.size() && custom.indexOf("HP") < custom.indexOf("Name") && !custom.contains("evil"), "damaged order repaired: " + custom);
         List<String> seen = local.bedwarstab.config.ColumnOrder.visible(standard, DisplaySettings.defaults());
         List<String> moved = local.bedwarstab.config.ColumnOrder.move(standard, seen, "Ping", -1);
-        check(moved.indexOf("Ping") == moved.indexOf("Wins") - 1 && moved.indexOf("Finals") > moved.indexOf("Wins"), "one step passes hidden columns: " + moved);
+        check(moved.indexOf("Ping") == moved.indexOf("WS") - 1 && moved.indexOf("Finals") > moved.indexOf("Wins"), "one step passes hidden columns: " + moved);
         StatsService.Gate gate = new StatsService.Gate();
         StatsService.updateGate(gate, new StatsService.Reply(429, "", "", "", "120"));
         check(gate.until > System.currentTimeMillis() + 119000, "Retry-After honored");

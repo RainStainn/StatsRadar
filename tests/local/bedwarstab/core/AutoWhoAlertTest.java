@@ -87,6 +87,7 @@ public class AutoWhoAlertTest {
             who.close();
         }
         cheaters(Path.of(args[0]), loader);
+        extras(Path.of(args[0]), loader);
         System.out.println("PASS: match-only chat alerts, nick detection, thresholds, team and deduplication");
     }
     /** Blacklisted cheaters are announced with stats and tag, once, below the limits and with the column hidden. */
@@ -128,6 +129,59 @@ public class AutoWhoAlertTest {
             check(sentHistory(mc).equals(List.of("/statsbw strongcheater")), "the typed command can be recalled with the arrow keys");
             who.close();
         }
+    }
+    /** Neighbor teams at the start, a note on meeting a player, and stats in front of chat lines. */
+    private static void extras(Path base, ClassLoader loader) throws Exception {
+        Path root = Files.createTempDirectory(base, "extras-");
+        Properties settings = new Properties(); settings.setProperty("hypixelKey", "test-only"); settings.setProperty("useVega", "false"); settings.setProperty("useCaramel", "false");
+        for (DisplaySettings.Category category : DisplaySettings.Category.values()) settings.setProperty(category.key, "false");
+        DisplaySettings.write(root, settings);
+        try (StatsService stats = new StatsService(root, (url, header, key) -> new StatsService.Reply(200, player(100, 20, 10), "", "", ""), System::currentTimeMillis, false)) {
+            stats.notes().put(FKDR, "rushes mid");
+            AutoWho who = new AutoWho(loader, ServerHosts.parse(""), stats);
+            Class<?> mcType = Class.forName("ave", true, loader);
+            Object mc = mcType.getMethod("A").invoke(null), network = mcType.getField("network").get(mc);
+            @SuppressWarnings("unchecked") List<Object> players = (List<Object>) network.getClass().getField("players").get(network);
+            players.clear(); messages(mc).clear();
+            players.add(info(loader, "RedOne", STARS, "red")); players.add(info(loader, "BlueOne", FKDR, "blue"));
+            players.add(info(loader, "GreenOne", BORDER, "green")); players.add(info(loader, "GrayNick", NICK_UUID, "gray"));
+            Object world = Class.forName("bdb", true, loader).getConstructor().newInstance(); mcType.getField("f").set(mc, world);
+            Object board = world.getClass().getField("board").get(world);
+            @SuppressWarnings("unchecked") List<Object> scores = (List<Object>) board.getClass().getField("scores").get(board);
+            Class<?> scoreType = Class.forName("aum", true, loader);
+            for (String line : new String[]{"Diamond II in 5:59", "§cR §fRed: §a✓ §7YOU", "§9B §fBlue: §a✓", "§aG §fGreen: §a✓", "§eY §fYellow: §a✓", "§8S §fGray: §a✓"})
+                scores.add(scoreType.getConstructor(String.class).newInstance(line));
+            Object hud = mcType.getField("q").get(mc), chat = hud.getClass().getMethod("d").invoke(hud);
+            java.lang.reflect.Method say = chat.getClass().getMethod("a", Class.forName("eu", false, loader));
+            Constructor<?> text = Class.forName("fa", false, loader).getConstructor(String.class);
+            tickFor(who, mc, stats, 100);
+            check(messages(mc).stream().map(AutoWhoAlertTest::plain).toList().equals(List.of("[StatsRadar] Note: BlueOne – rushes mid")), "a note is shown when the player is met: " + messages(mc));
+            // The world changed less than 15 s after the last /who of this test, so a fresh watcher starts the round.
+            chat.getClass().getMethod("b", int.class).invoke(chat, 3);
+            say.invoke(chat, text.newInstance("§7[§a100✫§7] §c[RED] §7RedOne§7: hello: all")); say.invoke(chat, text.newInstance("GrayNick: hi")); say.invoke(chat, text.newInstance("Stranger: hi"));
+            tickFor(who, mc, stats, 400);
+            @SuppressWarnings("unchecked") List<String> shown = (List<String>) chat.getClass().getField("shown").get(chat);
+            check(shown.get(0).equals("Stranger: hi") && shown.get(1).equals("GrayNick: hi"), "strangers and nicks stay unchanged: " + shown);
+            check(shown.get(2).startsWith(Prestige.format(100)) && plain(shown.get(2)).equals("[100✫] 2.00 [100✫] [RED] RedOne: hello: all"), "stats before the chat line: " + shown.get(2));
+            check(chat.getClass().getMethod("position").invoke(chat).equals(3), "scroll position is kept");
+            tickFor(who, mc, stats, 200);
+            check(plain(shown.get(2)).indexOf("2.00") == plain(shown.get(2)).lastIndexOf("2.00"), "a line gets its stats once");
+            messages(mc).clear(); tickFor(who, mc, stats, 3600);
+            List<String> plain = messages(mc).stream().map(AutoWhoAlertTest::plain).toList();
+            int at = plain.indexOf("[StatsRadar] Neighbors: Gray and Blue");
+            check(at >= 0 && plain.subList(at + 1, at + 3).equals(List.of("[StatsRadar] GrayNick nicked", "[StatsRadar] BlueOne 2.00/[100✫]")), "neighbors of red with five teams: " + plain);
+            check(plain.stream().noneMatch(s -> s.contains("GreenOne")) && plain.stream().filter(s -> s.contains("Neighbors")).count() == 1, "only the neighbors, once: " + plain);
+            check(stats.alertState(STARS).equals("ready"), "stats loaded");
+            stats.toggleExtra(1); say.invoke(chat, text.newInstance("RedOne: off")); tickFor(who, mc, stats, 200); stats.toggleExtra(1); tickFor(who, mc, stats, 200);
+            check(((List<?>) chat.getClass().getMethod("lines").invoke(chat)).size() > 0 && chatTop(chat).equals("RedOne: off"), "switched off: chat untouched, also afterwards");
+            who.lookup(mc, "/srnote BlueOne - ", "BlueOne"); tickFor(who, mc, stats, 400);
+            check(stats.notes().isEmpty() && plain(messages(mc).get(messages(mc).size() - 1)).equals("[StatsRadar] Note about BlueOne removed."), "note removed: " + messages(mc));
+            who.close();
+        }
+    }
+    private static String chatTop(Object chat) throws Exception {
+        Object line = ((List<?>) chat.getClass().getMethod("lines").invoke(chat)).get(0), text = line.getClass().getMethod("a").invoke(line);
+        return (String) text.getClass().getMethod("d").invoke(text);
     }
     private static Object info(ClassLoader loader, String name, UUID uuid, String teamName) throws Exception {
         Object team = newTeam(loader, ""); team.getClass().getField("registeredName").set(team, teamName);

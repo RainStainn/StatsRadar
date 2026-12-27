@@ -1,0 +1,58 @@
+package local.bedwarstab.core;
+
+import java.nio.file.*;
+import java.util.*;
+import local.bedwarstab.config.*;
+
+/** Rules behind neighbor teams, chat stats, notes, the winstreak column and the key reminder. */
+public class ExtrasTest {
+    public static void main(String[] args) throws Exception {
+        TreeSet<Integer> eight = new TreeSet<>(List.of(0, 1, 2, 3, 4, 5, 6, 7)), four = new TreeSet<>(List.of(0, 1, 2, 3));
+        check(Neighbors.next(0, eight).equals(List.of(7, 1)), "red: gray and blue");
+        check(Neighbors.next(2, eight).equals(List.of(1, 3)), "green: blue and yellow");
+        check(Neighbors.next(7, eight).equals(List.of(6, 0)), "gray: pink and red");
+        check(Neighbors.next(0, four).equals(List.of(3, 1)), "four teams, red: yellow and blue");
+        check(Neighbors.next(0, new TreeSet<>(List.of(0, 1))).equals(List.of(1)) && Neighbors.next(0, new TreeSet<>(List.of(0))).isEmpty() && Neighbors.next(-1, four).isEmpty(), "small maps and an unknown own team");
+        check(Neighbors.team("§8") == 7 && Neighbors.team("§7") == 7 && Neighbors.team("§9") == 1 && Neighbors.team("§6") == -1, "team colours");
+
+        String[][] lines = {{"§7[§a100✫§7] §c[RED] §b[MVP§c+§b] Some_Name§f: hi", "Some_Name"}, {"Name1: hi there: x", "Name1"}, {"[SHOUT] [BLUE] Name1: rush", "Name1"},
+            {"Party > [VIP] Name1: yo", "Name1"}, {"Guild > [MVP+] Name1 [GM]: yo", "Name1"}, {"From [MVP++] Name1: psst", "Name1"}, {"[120✫] [✪] Name1: x", "Name1"}};
+        for (String[] line : lines) check(line[1].equals(ChatStats.speaker(line[0])), "speaker of " + line[0] + ": " + ChatStats.speaker(line[0]));
+        for (String line : new String[]{"To [MVP+] Name1: hi", "Name1 was killed by Name2.", "BED DESTRUCTION > Red Bed was broken by Name1!", "[StatsRadar] Name1: x", "", "Name1:", "§ayou purchased: x y"})
+            check(ChatStats.speaker(line) == null, "not a chat message: " + line + " -> " + ChatStats.speaker(line));
+        check(ChatStats.speaker(null) == null, "null text");
+
+        Path root = Files.createTempDirectory(Path.of(args[0]), "extras-");
+        UUID player = UUID.fromString("10000000-0000-4000-8000-000000000001");
+        new PlayerNotes(root).put(player, "  §cfast \n rusher ä " + "x".repeat(200));
+        String note = new PlayerNotes(root).get(player);
+        check(note.startsWith("fast rusher ä x") && note.length() == PlayerNotes.MAX_LENGTH, "one plain line, limited, survives a restart: " + note);
+        PlayerNotes first = new PlayerNotes(root), second = new PlayerNotes(root); UUID other = UUID.randomUUID();
+        first.put(other, "a"); second.put(player, "");
+        check(new PlayerNotes(root).get(other).equals("a") && new PlayerNotes(root).get(player) == null, "two games do not overwrite each other's notes");
+        check(StatsLookup.noteIn("/srnote Name two words").equals("two words") && StatsLookup.noteIn("/srnote Name") == null && StatsLookup.noteIn("/check Name x") == null, "note text");
+        check("Name".equals(StatsLookup.nameIn("/SRNOTE Name two words")) && "".equals(StatsLookup.nameIn("/check two words")) && StatsLookup.nameIn("/srnotes Name") == null, "command names");
+
+        long hour = 3600000L, start = 1000000000000L; String key = "11111111-2222-3333-4444-555555555555";
+        KeyReminder reminder = new KeyReminder(root);
+        check(reminder.poll("", false, start) == null && reminder.poll(key, false, start) == null && reminder.poll(key, false, start + 21 * hour) == null, "no early reminder");
+        String saved = Files.readString(root.resolve("key-age.properties"));
+        check(!saved.contains("1111") && !saved.contains("5555"), "the key itself is not stored");
+        reminder = new KeyReminder(root); // game restarted
+        String line = reminder.poll(key, false, start + 22 * hour + 30 * 60000);
+        check(line != null && line.contains("1 h 30 min"), "reminder before the end, also after a restart: " + line);
+        check(reminder.poll(key, false, start + 23 * hour) == null && new KeyReminder(root).poll(key, false, start + 23 * hour) == null, "only once");
+        check(reminder.poll(key, true, start + 24 * hour).contains("rejects") && reminder.poll(key, true, start + 24 * hour) == null, "rejected key is reported once");
+        check(reminder.poll("new" + key, false, start + 25 * hour) == null && reminder.poll("new" + key, false, start + 47 * hour) != null, "a new key counts from the start");
+        check(new KeyReminder(root).poll("lasting", false, start) == null && new KeyReminder(root).poll("lasting", false, start + 900 * hour) == null, "a permanent key is not announced as ending");
+
+        DisplaySettings only = new DisplaySettings(EnumSet.of(DisplaySettings.Category.WINSTREAK));
+        String json = "{\"success\":true,\"player\":{\"stats\":{\"Bedwars\":{\"winstreak\":12,\"eight_two_winstreak\":0}}}}";
+        check(plain(StatsService.parseBedwars(json, "overall", only)).equals("12 WS") && plain(StatsService.parseBedwars(json, "eight_two", only)).equals("0 WS"), "winstreak per mode");
+        check(plain(StatsService.parseBedwars(json, "four_four", only)).equals("? WS"), "a hidden winstreak is not 0");
+        check(ColumnOrder.parse("Name,Wins,HP").indexOf("WS") == ColumnOrder.parse("Name,Wins,HP").indexOf("Wins") + 1, "saved orders get the new column behind Wins");
+        System.out.println("PASS: neighbor teams, chat speakers, notes, key reminder and winstreak");
+    }
+    private static String plain(String text) { return text.replaceAll("§.", ""); }
+    private static void check(boolean condition, String message) { if (!condition) throw new AssertionError(message); }
+}

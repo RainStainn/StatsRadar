@@ -21,7 +21,7 @@ You only need the installer from Releases. The folders here contain source code,
 
 ## Features
 
-- Ordered Tab table with tag/stars, name, FKDR, BBLR, WLR, wins and more selectable stats.
+- Ordered Tab table with tag/stars, name, FKDR, BBLR, WLR, wins, winstreak and more selectable stats. Players can hide their winstreak; it then shows `?`.
 - Hypixel prestige colours for stars, from 0 to 10,000+.
 - An extra line with stars and FKDR above every player's nametag; the normal name stays unchanged.
 - Colour tiers for stat values; blacklist tags and HP on the far right.
@@ -30,6 +30,10 @@ You only need the installer from Releases. The folders here contain source code,
 - Automatic **`/who`** when a Bedwars round starts, plus `[StatsRadar]` chat alerts for strong players (by default above 400 stars or FKDR 5), nicked players and players blacklisted for cheating.
 - **`/statsbw <player>`** shows any player's Bed Wars stats and blacklist tags in your chat.
 - **`/check <player>`** asks your blacklists whether a player is reported for cheating. It cannot detect cheats by itself.
+- **Neighbor teams:** when a round starts, the stats of the two teams next to yours appear in your chat.
+- **Stats in chat:** stars and FKDR in front of messages from players in your lobby. Only you see them. Both can be switched off in `/config` → **Lobby alerts**.
+- **`/srnote <player> <note>`** saves your own note about a player, only on your PC. It appears in your chat when you meet them again; `-` as the note removes it.
+- A **reminder** in chat about two hours before your 24-hour Hypixel key ends, and when Hypixel rejects it.
 - Masked API key fields; keys can be changed while you play.
 - **Inject** and **Deactivate** for a prepared game session.
 - Optional additional Hypixel server addresses for proxies.

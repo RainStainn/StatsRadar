@@ -19,6 +19,13 @@ final class AutoWho implements AutoCloseable {
     /** Players whose blacklist answers are in (and reported, when one of them is for cheating). */
     private final Set<UUID> listChecked = new HashSet<>();
     private final StatsLookup lookups;
+    private final Neighbors neighbors = new Neighbors();
+    /** The local player's UUID; missing only in reduced test games. */
+    private final Method ownId;
+    private final ChatLines chatLines;
+    /** Players whose note was shown in this world. */
+    private final Set<UUID> noted = new HashSet<>();
+    private Object notedWorld;
     private Object alertWorld;
     private boolean alertRoundActive;
     private long nextCheck;
@@ -66,10 +73,15 @@ final class AutoWho implements AutoCloseable {
         localChat = chatGetter; printChat = chatType.getMethod("a", Class.forName("eu", false, loader));
         chatHistory = chatType.getMethod("a", String.class);
         chatText = Class.forName("fa", false, loader).getConstructor(String.class);
+        Method id = null;
+        try { id = player.getType().getMethod("aK"); } catch (NoSuchMethodException e) { /* the sidebar names your team as well */ }
+        ownId = id;
+        chatLines = stats == null ? null : ChatLines.create(loader, chatType, stats);
     }
     synchronized void tick(Object minecraft) {
         if (closed) return;
         long now = System.nanoTime() / 1_000_000;
+        chatStats(minecraft);
         if (now < nextCheck) return;
         nextCheck = now + 250;
         try {
@@ -81,6 +93,11 @@ final class AutoWho implements AutoCloseable {
                 clearAlerts();
                 alertState = "waiting_server";
                 return;
+            }
+            if (stats != null) {
+                String notice = stats.keyNotice();
+                if (notice != null) print(minecraft, notice);
+                notes(minecraft, currentWorld);
             }
             Object board = scoreboard.invoke(currentWorld), sidebar = objective.invoke(board, 1);
             List<String> lines = new ArrayList<>();
@@ -101,6 +118,7 @@ final class AutoWho implements AutoCloseable {
                 send.invoke(currentPlayer, "/who");
                 alertWorld = currentWorld;
                 alertRoundActive = true;
+                if (stats != null && stats.neighborsEnabled()) neighbors.start(now);
                 evaluated.clear();
                 requested.clear();
                 listChecked.clear();
@@ -109,12 +127,48 @@ final class AutoWho implements AutoCloseable {
                 alertState = "match_started";
                 Agent.log("Auto /who sent after Bedwars match sidebar detected");
             }
-            if (alertRoundActive && alertWorld == currentWorld) checkPlayers(minecraft);
+            if (alertRoundActive && alertWorld == currentWorld) {
+                checkPlayers(minecraft);
+                if (stats != null) for (String line : neighbors.poll(now, lines, ownId == null ? null : (UUID) ownId.invoke(currentPlayer), tabPlayers(minecraft), stats)) print(minecraft, line);
+            }
             else if (alertWorld != null && alertWorld != currentWorld) clearAlerts();
         } catch (ReflectiveOperationException | RuntimeException e) {
             alertState = "hook_error_" + e.getClass().getSimpleName();
             if (!reportedFailure) { reportedFailure = true; Agent.log("Auto /who or lobby alert failed: " + e.getClass().getSimpleName()); }
         }
+    }
+    /** Everybody in the Tab list except NPCs. */
+    private List<Neighbors.Player> tabPlayers(Object minecraft) throws ReflectiveOperationException {
+        List<Neighbors.Player> players = new ArrayList<>();
+        Object connection = network.invoke(minecraft);
+        if (connection != null) for (Object info : (Collection<?>) playerInfoList.invoke(connection)) {
+            Object gameProfile = profile.invoke(info);
+            UUID uuid = (UUID) profileId.invoke(gameProfile);
+            if (uuid != null && uuid.version() != 2) players.add(new Neighbors.Player(uuid, String.valueOf(profileName.invoke(gameProfile)), teamColor(info)));
+        }
+        return players;
+    }
+    /** Shows your note about a player once per world. */
+    private void notes(Object minecraft, Object currentWorld) throws ReflectiveOperationException {
+        if (notedWorld != currentWorld) { notedWorld = currentWorld; noted.clear(); }
+        if (stats.notes().isEmpty()) return;
+        for (Neighbors.Player player : tabPlayers(minecraft)) {
+            String note = stats.notes().get(player.uuid);
+            if (note != null && noted.add(player.uuid)) print(minecraft, StatsLookup.noteLine(player.color + player.name, note));
+        }
+    }
+    /** Stats in front of chat messages; any problem switches off only this. */
+    private void chatStats(Object minecraft) {
+        if (chatLines == null) return;
+        try {
+            Object data = server.invoke(minecraft);
+            if (!stats.chatStatsEnabled() || data == null || world.get(minecraft) == null || !hosts.allows(String.valueOf(address.get(data)))) { chatLines.skip(localChat.invoke(hud.get(minecraft))); return; }
+            chatLines.update(localChat.invoke(hud.get(minecraft)), name -> {
+                try { for (Neighbors.Player player : tabPlayers(minecraft)) if (player.name.equalsIgnoreCase(name)) return player.uuid; }
+                catch (ReflectiveOperationException e) { /* no Tab list right now */ }
+                return null;
+            });
+        } catch (ReflectiveOperationException | RuntimeException e) { chatLines.fail(e); }
     }
     private void checkPlayers(Object minecraft) throws ReflectiveOperationException {
         if (stats == null) { alertState = "stats_service_unavailable"; return; }
@@ -176,7 +230,7 @@ final class AutoWho implements AutoCloseable {
         else if (ready > 0 || !evaluated.isEmpty()) alertState = "no_players_over_threshold";
         else if (!alertState.startsWith("hook_error_")) alertState = "no_unchecked_players";
     }
-    /** "/statsbw NAME" or "/check NAME" typed in the chat; the answer is printed by a later tick. */
+    /** "/statsbw NAME", "/check NAME" or "/srnote NAME NOTE" typed in the chat; the answer is printed by a later tick. */
     synchronized void lookup(Object minecraft, String typed, String name) throws ReflectiveOperationException {
         if (closed || lookups == null) return;
         // Like any other command, it can be recalled with the arrow keys.
@@ -190,7 +244,7 @@ final class AutoWho implements AutoCloseable {
             if (!found.equalsIgnoreCase(name) || uuid == null || uuid.version() == 2) continue;
             online = uuid; shown = found; color = teamColor(info); break;
         }
-        lookups.start(StatsLookup.commandIn(typed), shown, online, color);
+        lookups.start(StatsLookup.commandIn(typed), shown, online, color, StatsLookup.noteIn(typed));
         nextCheck = 0;
     }
     /** Shows a local message in the chat window; nothing is sent to the server. */
@@ -203,9 +257,10 @@ final class AutoWho implements AutoCloseable {
         if (team == null) return "§f";
         return StatsService.teamColor(String.valueOf(teamName.invoke(team)), String.valueOf(teamPrefix.invoke(team)));
     }
-    private void clearAlerts() { alertWorld = null; alertRoundActive = false; evaluated.clear(); requested.clear(); listChecked.clear(); }
+    private void clearAlerts() { alertWorld = null; alertRoundActive = false; evaluated.clear(); requested.clear(); listChecked.clear(); neighbors.clear(); }
     synchronized Properties diagnostics() {
         Properties p = new Properties();
+        p.setProperty("chatstats.state", chatLines == null ? "unavailable" : chatLines.state());
         p.setProperty("alerts.state", alertState);
         p.setProperty("alerts.matchStarts", Long.toString(matchStarts));
         p.setProperty("alerts.playersSeen", Long.toString(playersSeen));

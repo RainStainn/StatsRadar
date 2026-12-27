@@ -16,7 +16,7 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
 /**
  * Same behaviour as the Badlion version: sends /who once when a Bed Wars round starts (recognised from the sidebar),
  * then announces every player above 400 stars or 5 FKDR once per round, and players Hypixel has no profile for as
- * nicked, and players blacklisted for cheating. Also prints the answers to /statsbw and /check. Runs on the client tick; the stats themselves are fetched in the background.
+ * nicked, and players blacklisted for cheating. Also prints the neighbor teams, your notes and the answers to /statsbw, /check and /srnote. Runs on the client tick; the stats themselves are fetched in the background.
  */
 final class MatchWatcher {
     private final Minecraft mc = Minecraft.getMinecraft();
@@ -26,16 +26,20 @@ final class MatchWatcher {
     private final Set<UUID> evaluated = new HashSet<UUID>();
     /** Players whose blacklist answers are in (and reported, when one of them is for cheating). */
     private final Set<UUID> listChecked = new HashSet<UUID>();
+    private final Set<UUID> noted = new HashSet<UUID>();
+    private World notedWorld;
+    private final ChatDecorator chat;
     private World alertWorld;
     private boolean roundActive;
     private long nextCheck;
 
-    MatchWatcher(ModStats stats, HypixelGuard guard) { this.stats = stats; this.guard = guard; }
+    MatchWatcher(ModStats stats, HypixelGuard guard) { this.stats = stats; this.guard = guard; chat = new ChatDecorator(stats); }
 
     @SubscribeEvent
     public void onTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         long now = System.currentTimeMillis();
+        chat.tick(guard.onHypixel() && mc.theWorld != null);
         if (now < nextCheck) return;
         nextCheck = now + 250;
         try { for (String line : stats.lookupLines()) print(line); check(now); }
@@ -46,6 +50,9 @@ final class MatchWatcher {
         World world = mc.theWorld;
         boolean hypixel = guard.onHypixel();
         if (!hypixel || world == null || mc.thePlayer == null) { rounds.started(null, false, "", Collections.<String>emptyList(), now); clear(); return; }
+        String notice = stats.keyNotice();
+        if (notice != null) print(notice);
+        notes(world);
         Scoreboard board = world.getScoreboard();
         ScoreObjective sidebar = board.getObjectiveInDisplaySlot(1);
         String title = sidebar == null ? "" : sidebar.getDisplayName();
@@ -62,12 +69,32 @@ final class MatchWatcher {
         if (rounds.started(world, true, title, lines, now)) {
             mc.thePlayer.sendChatMessage("/who");
             alertWorld = world; roundActive = true; evaluated.clear(); listChecked.clear();
+            stats.neighborsStart(now);
             StatsRadarMod.LOG.info("Auto /who sent after Bed Wars match sidebar detected");
         }
-        if (roundActive && alertWorld == world) checkPlayers();
+        if (roundActive && alertWorld == world) { checkPlayers(); neighbors(now, lines); }
         else if (alertWorld != null && alertWorld != world) clear();
     }
 
+    /** Stats of the two teams next to yours, once per round. */
+    private void neighbors(long now, List<String> sidebar) {
+        if (mc.getNetHandler() == null) return;
+        for (NetworkPlayerInfo info : mc.getNetHandler().getPlayerInfoMap()) {
+            UUID uuid = info.getGameProfile().getId();
+            if (uuid != null && uuid.version() != 2) stats.neighborPlayer(uuid, info.getGameProfile().getName(), teamColor(info));
+        }
+        for (String line : stats.neighborLines(now, sidebar, mc.thePlayer.getUniqueID())) print(line);
+    }
+    /** Shows your note about a player once per world. */
+    private void notes(World world) {
+        if (notedWorld != world) { notedWorld = world; noted.clear(); }
+        if (!stats.hasNotes() || mc.getNetHandler() == null) return;
+        for (NetworkPlayerInfo info : mc.getNetHandler().getPlayerInfoMap()) {
+            UUID uuid = info.getGameProfile().getId();
+            String line = uuid == null || noted.contains(uuid) ? null : stats.noteLine(uuid, teamColor(info) + info.getGameProfile().getName());
+            if (line != null) { noted.add(uuid); print(line); }
+        }
+    }
     private void checkPlayers() {
         if (mc.getNetHandler() == null) return;
         for (NetworkPlayerInfo info : mc.getNetHandler().getPlayerInfoMap()) {
@@ -96,8 +123,8 @@ final class MatchWatcher {
         }
     }
 
-    /** "/statsbw NAME" or "/check NAME"; the answer is printed by a later tick. */
-    void lookup(String command, String name) {
+    /** "/statsbw NAME", "/check NAME" or "/srnote NAME NOTE"; the answer is printed by a later tick. */
+    void lookup(String command, String name, String note) {
         UUID online = null; String color = "§f", shown = name;
         if (mc.getNetHandler() != null) for (NetworkPlayerInfo info : mc.getNetHandler().getPlayerInfoMap()) {
             UUID uuid = info.getGameProfile().getId();
@@ -105,7 +132,7 @@ final class MatchWatcher {
             if (uuid == null || uuid.version() == 2 || !name.equalsIgnoreCase(found)) continue;
             online = uuid; shown = found; color = teamColor(info); break;
         }
-        stats.startLookup(command, shown, online, color);
+        stats.startLookup(command, shown, online, color, note);
         nextCheck = 0;
     }
 
@@ -119,5 +146,5 @@ final class MatchWatcher {
         return team == null ? "§f" : ModStats.teamColor(team.getRegisteredName(), team.getColorPrefix());
     }
 
-    private void clear() { alertWorld = null; roundActive = false; evaluated.clear(); listChecked.clear(); }
+    private void clear() { alertWorld = null; roundActive = false; evaluated.clear(); listChecked.clear(); stats.neighborsClear(); }
 }

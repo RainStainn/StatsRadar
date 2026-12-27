@@ -9,8 +9,8 @@ import java.util.regex.Pattern;
  * the game thread and never wait; the name lookup runs in the background. Java 8 compatible: shared with the Forge mod.
  */
 final class StatsLookup {
-    static final String STATS = "/statsbw", CHECK = "/check";
-    static String usage(String command) { return StatsService.CHAT_PREFIX + "§7Usage: §f" + command + " <player name>"; }
+    static final String STATS = "/statsbw", CHECK = "/check", NOTE = "/srnote";
+    static String usage(String command) { return StatsService.CHAT_PREFIX + "§7Usage: §f" + command + " <player name>" + (command.equals(NOTE) ? " <note> §7(- removes it)" : ""); }
     /** After this time the answer is shown with whatever has arrived. */
     static final long TIMEOUT_MILLIS = 15000;
     private static final int MAX_RUNNING = 5;
@@ -19,7 +19,7 @@ final class StatsLookup {
     private static final class Running {
         final String command, typed; final long deadline;
         volatile String name, problem; volatile UUID uuid;
-        String color = "§f"; boolean requested;
+        String color = "§f", note; boolean requested;
         Running(String command, String typed, long deadline) { this.command = command; this.typed = typed; this.name = typed; this.deadline = deadline; }
     }
     private final StatsService service;
@@ -30,24 +30,30 @@ final class StatsLookup {
     /** The command a chat text starts with, or null for another command or ordinary chat. */
     static String commandIn(String text) {
         String first = text == null ? "" : text.trim().split("\\s+")[0];
-        return first.equalsIgnoreCase(STATS) ? STATS : first.equalsIgnoreCase(CHECK) ? CHECK : null;
+        return first.equalsIgnoreCase(STATS) ? STATS : first.equalsIgnoreCase(CHECK) ? CHECK : first.equalsIgnoreCase(NOTE) ? NOTE : null;
     }
     /** The typed name, "" when it is missing or impossible, null when the text is another command or ordinary chat. */
     static String nameIn(String text) {
         if (commandIn(text) == null) return null;
         String[] words = text.trim().split("\\s+");
-        return words.length == 2 && NAME.matcher(words[1]).matches() ? words[1] : "";
+        return (words.length == 2 || words.length > 2 && NOTE.equals(commandIn(text))) && NAME.matcher(words[1]).matches() ? words[1] : "";
     }
 
+    /** The note typed after the name, or null when there is none. */
+    static String noteIn(String text) {
+        String[] words = text.trim().split("\\s+", 3);
+        return NOTE.equals(commandIn(text)) && words.length == 3 ? words[2] : null;
+    }
+    void start(String command, String name, UUID online, String color) { start(command, name, online, color, null); }
     /** online: the player's UUID when they are in the Tab list (nicked players have no version-4 UUID), else null. */
-    void start(String command, String name, UUID online, String color) {
+    void start(String command, String name, UUID online, String color, String note) {
         if (name == null || !NAME.matcher(name).matches()) { ready.add(usage(command)); return; }
         if (online != null && online.version() != 4 && online.version() != 2) {
-            ready.add(StatsService.CHAT_PREFIX + color + name + " §7is §enicked§7" + (command.equals(CHECK) ? ", so the blacklists cannot be asked." : ".")); return;
+            ready.add(StatsService.CHAT_PREFIX + color + name + " §7is §enicked§7" + (command.equals(CHECK) ? ", so the blacklists cannot be asked." : command.equals(NOTE) ? ", so a note would not find them again." : ".")); return;
         }
-        for (Running other : running) if (other.command.equals(command) && other.typed.equalsIgnoreCase(name)) return;
+        for (Running other : running) if (other.command.equals(command) && other.typed.equalsIgnoreCase(name)) { other.note = note; return; }
         if (running.size() >= MAX_RUNNING) { ready.add(StatsService.CHAT_PREFIX + "§ePlease wait for the other lookups first."); return; }
-        final Running lookup = new Running(command, name, service.now() + TIMEOUT_MILLIS);
+        final Running lookup = new Running(command, name, service.now() + TIMEOUT_MILLIS); lookup.note = note;
         running.add(lookup);
         if (online != null && online.version() == 4) { lookup.color = color; lookup.uuid = online; return; }
         Thread thread = new Thread(() -> resolve(lookup), "BedwarsTab-Lookup");
@@ -68,6 +74,18 @@ final class StatsLookup {
         } catch (RuntimeException e) { lookup.problem = "§cThe name lookup failed (?). Try again in a moment."; }
     }
 
+    /** Saves, removes ("-") or shows a note. */
+    private String note(Running lookup) {
+        PlayerNotes notes = service.notes(); String name = lookup.color + lookup.name, saved = notes.get(lookup.uuid);
+        if (lookup.note == null) return saved == null ? StatsService.CHAT_PREFIX + "§7No note about " + name + "§7. Add one: §f" + NOTE + " " + lookup.name + " <note>" : noteLine(name, saved);
+        boolean remove = lookup.note.trim().equals("-");
+        try { notes.put(lookup.uuid, remove ? "" : lookup.note); }
+        catch (java.io.IOException e) { return StatsService.CHAT_PREFIX + "§cThe note could not be saved."; }
+        saved = notes.get(lookup.uuid);
+        return saved == null ? StatsService.CHAT_PREFIX + "§7Note about " + name + " §7removed." : StatsService.CHAT_PREFIX + "§aNote saved: " + name + " §8– §f" + saved;
+    }
+    static String noteLine(String coloredName, String note) { return StatsService.CHAT_PREFIX + "§7Note: " + coloredName + " §8– §f" + note; }
+
     /** Chat lines that are finished since the last call. */
     List<String> poll() {
         for (Iterator<Running> iterator = running.iterator(); iterator.hasNext();) {
@@ -78,6 +96,7 @@ final class StatsLookup {
                 if (late) { ready.add(StatsService.CHAT_PREFIX + "§cThe name lookup took too long. Try again in a moment."); iterator.remove(); }
                 continue;
             }
+            if (lookup.command.equals(NOTE)) { ready.add(note(lookup)); iterator.remove(); continue; }
             service.requestLookup(lookup.uuid, !lookup.requested);
             lookup.requested = true;
             String name = lookup.color + lookup.name;

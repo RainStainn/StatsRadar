@@ -16,9 +16,11 @@ final class ConfigScreen extends GuiScreen {
     private static final int MAIN = 0, COLUMNS = 1, BLACKLISTS = 2, KEYS = 3, ALERTS = 4, APPEARANCE = 5, ORDER = 6;
     private static final String[] TITLES = {"Settings", "Tab columns", "Blacklists", "API keys", "Lobby alerts", "Appearance", "Column order"};
     private static final String[] HINTS = {"", "", "§8The letter behind a tag shows which list reported it",
-        "§8Ctrl+V saves at once · type - to remove", "§8Chat alert for lobby players above a limit", "",
+        "§8Ctrl+V saves at once · type - to remove", "§8Chat alert for players above a limit, and extra chat lines", "",
         "§8Click a column, then move it with the buttons or arrow keys"};
     private static final String[] ALERT_LABELS = {"Stars above", "FKDR above"};
+    /** Switches for neighbor teams and stats in chat: the last ones before the status line, shown on the page Lobby alerts. */
+    private static final int EXTRAS = 2;
     private static final int VALID = 0xE0E0E0, INVALID = 0xFF5555, ROW = 22;
     /** Button ids; the switches use their index in ModSettings.action, the slider 200. */
     private static final int DONE = 100, MENU_KEY = 101, BACK = 102, LEFT = 110, RIGHT = 111, RESET = 112, PAGE = 400, COLUMN = 500;
@@ -48,9 +50,9 @@ final class ConfigScreen extends GuiScreen {
         String[] labels = settings.action(-1);
         int nametag = nametagIndex(labels), rows;
         if (page == KEYS) { fieldLabels = keyLabels(); rows = 1 + fieldLabels.length / 2; }
-        else if (page == ALERTS) { fieldLabels = ALERT_LABELS; rows = 2; }
-        else if (page == COLUMNS) rows = (nametag + 1) / 2;
-        else if (page == BLACKLISTS) rows = 1 + (labels.length - nametag - 1) / 2;
+        else if (page == ALERTS) { fieldLabels = ALERT_LABELS; rows = 3; }
+        else if (page == COLUMNS) rows = (nametag + 2) / 2;
+        else if (page == BLACKLISTS) rows = 1 + (labels.length - EXTRAS - nametag - 1) / 2;
         else if (page == ORDER) { columns = settings.columns("", 0); rows = (columns.length + 3) / 4 + 1; }
         else rows = 3;
         top = Math.max(30, (height - rows * ROW - 32) / 2);
@@ -72,7 +74,9 @@ final class ConfigScreen extends GuiScreen {
             // First the column itself (also on the page Tab columns), then one switch per list.
             for (int index = 0; index < nametag; index++) if (labels[index].startsWith("Blacklist"))
                 buttonList.add(new GuiButton(index, left, top, panel, 20, labels[index]));
-            for (int index = nametag + 1; index < labels.length - 1; index++) grid(index, index - nametag + 1, labels[index]);
+            for (int index = nametag + 1; index < labels.length - 1 - EXTRAS; index++) grid(index, index - nametag + 1, labels[index]);
+        } else if (page == ALERTS) {
+            for (int index = 0; index < EXTRAS; index++) grid(labels.length - 1 - EXTRAS + index, 4 + index, labels[labels.length - 1 - EXTRAS + index]);
         } else if (page == APPEARANCE && nametag < labels.length) {
             buttonList.add(new GuiButton(nametag, left, top, panel, 20, labels[nametag]));
             opacitySlider = new OpacitySlider(settings, left, top + ROW + 4, panel); buttonList.add(opacitySlider);

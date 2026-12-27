@@ -39,6 +39,7 @@ $tests = @(
     @{ Name = 'Attach diagnostics tests'; Arguments = @('-cp', $all, 'local.bedwarstab.AttachDiagnosticsTest', $testRoot) }
     @{ Name = 'Portable startup tests'; Arguments = @('-cp', $all, 'local.bedwarstab.PortableStartupTest', $testRoot) }
     @{ Name = 'Auto /who state tests'; Arguments = @('-cp', $all, 'local.bedwarstab.core.AutoWhoTest') }
+    @{ Name = 'Notes, neighbors and reminder tests'; Arguments = @('-cp', $all, 'local.bedwarstab.core.ExtrasTest', $testRoot) }
     @{ Name = 'Settings concurrency tests'; Arguments = @('-cp', $all, 'local.bedwarstab.SettingsConcurrencyTest', $testRoot) }
     @{ Name = 'Account-wide start option test'; Options = $autostart; Arguments = @("-Dbedwarstab.dataDir=$(Join-Path $testRoot 'autostart-state')", '-cp', $classes, 'AutostartIgnoreTest') }
 )

@@ -148,7 +148,7 @@ public final class Agent {
         DisplaySettings selection = current.displaySettings();
         if (!selection.any()) return null;
         List<Category> columns = new ArrayList<>();
-        for (Category c : new Category[]{Category.FKDR, Category.BBLR, Category.WLR, Category.WINS,
+        for (Category c : new Category[]{Category.FKDR, Category.BBLR, Category.WLR, Category.WINS, Category.WINSTREAK,
             Category.FINAL_KILLS, Category.FINAL_DEATHS, Category.BEDS_BROKEN, Category.BEDS_LOST, Category.KDR})
             if (selection.enabled(c)) columns.add(c);
         if (selection.enabled(Category.BLACKLIST)) columns.add(Category.BLACKLIST);

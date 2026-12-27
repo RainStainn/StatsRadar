@@ -50,7 +50,7 @@ final class GameConfig {
         return text != null && (text.trim().equalsIgnoreCase("/config") || text.trim().equalsIgnoreCase("/bwconfig"));
     }
     interface Lookup { void run(Object minecraft, String typed, String name) throws ReflectiveOperationException; }
-    /** Runs /statsbw and /check; set by the agent once the chat output is ready. */
+    /** Runs /statsbw, /check and /srnote; set by the agent once the chat output is ready. */
     volatile Lookup lookup;
     Class<?> uiClass(String name) throws ClassNotFoundException { return Class.forName(name, false, screens); }
     boolean chat(Object chatScreen, int key) {
@@ -103,8 +103,17 @@ final class GameConfig {
                 Agent.log("Blacklist setting save failed: " + e.getClass().getSimpleName());
             }
         }
-        // Categories, nametag stats, one switch per blacklist, status line.
-        String[] labels = new String[Category.values().length + StatsService.listCount() + 2];
+        int extras = Category.values().length + StatsService.listCount() + 1;
+        if (id >= extras && id < extras + StatsService.extraCount()) {
+            try { service.toggleExtra(id - extras); message = "§aSaved"; }
+            catch (java.io.IOException e) {
+                message = "§cSaving failed – setting unchanged";
+                Agent.log("Chat setting save failed: " + e.getClass().getSimpleName());
+            }
+        }
+        // Categories, nametag stats, one switch per blacklist, neighbors and chat stats, status line.
+        String[] labels = new String[extras + StatsService.extraCount() + 1];
+        for (int i = 0; i < StatsService.extraCount(); i++) labels[extras + i] = service.extraLabel(i);
         for (int i = 0; i < StatsService.listCount(); i++) labels[Category.values().length + 1 + i] = service.listLabel(i);
         for (Category category : Category.values()) labels[category.ordinal()] = category.label + ": " +
             (service.displaySettings().enabled(category) ? "§aON" : "§cOFF");

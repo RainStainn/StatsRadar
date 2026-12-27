@@ -27,7 +27,7 @@ public final class DisplaySettings {
         FINAL_KILLS("showFinalKills", "Final kills", false), FINAL_DEATHS("showFinalDeaths", "Final deaths", false),
         BEDS_BROKEN("showBedsBroken", "Beds broken", false), BEDS_LOST("showBedsLost", "Beds lost", false),
         KDR("showKdr", "KDR", false), BLACKLIST("showBlacklist", "Blacklist", true),
-        BBLR("showBblr", "BBLR (bed ratio)", true);
+        BBLR("showBblr", "BBLR (bed ratio)", true), WINSTREAK("showWinstreak", "Winstreak", true);
         public final String key, label;
         public final boolean defaultValue;
         Category(String key, String label, boolean defaultValue) { this.key = key; this.label = label; this.defaultValue = defaultValue; }

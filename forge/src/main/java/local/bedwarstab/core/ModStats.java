@@ -35,10 +35,33 @@ public final class ModStats implements AutoCloseable {
         StatsService.AlertStats stats = service.alertStats(uuid);
         return stats == null ? null : new Alert(stats.stars(), stats.fkdr(), stats.coloredText(), stats.qualifies());
     }
+    /** Neighbor teams, chat stats, notes and the key reminder; see the shared classes of the same name. */
+    public static int extraCount() { return StatsService.extraCount(); }
+    public String extraLabel(int index) { return service.extraLabel(index); }
+    public void toggleExtra(int index) throws IOException { service.toggleExtra(index); }
+    public String keyNotice() { return service.keyNotice(); }
+    public boolean hasNotes() { return !service.notes().isEmpty(); }
+    /** The chat line with your note about this player, or null. */
+    public String noteLine(UUID uuid, String coloredName) { String note = service.notes().get(uuid); return note == null ? null : StatsLookup.noteLine(coloredName, note); }
+    public boolean chatStatsEnabled() { return service.chatStatsEnabled(); }
+    public static final long CHAT_WAIT_MILLIS = ChatStats.WAIT_MILLIS;
+    public static String speaker(String text) { return ChatStats.speaker(text); }
+    /** Stars and FKDR for the front of a chat line; null while loading. */
+    public String chatPrefix(UUID uuid) { StatsService.AlertStats stats = service.alertStats(uuid); return stats == null ? null : ChatStats.prefix(stats); }
+    private final Neighbors neighbors = new Neighbors();
+    private List<Neighbors.Player> neighborPlayers = new java.util.ArrayList<Neighbors.Player>();
+    public void neighborsStart(long now) { if (service.neighborsEnabled()) neighbors.start(now); }
+    public void neighborsClear() { neighbors.clear(); }
+    /** Collect the Tab list with {@link #neighborPlayer}, then ask for the finished lines. */
+    public void neighborPlayer(UUID uuid, String name, String color) { neighborPlayers.add(new Neighbors.Player(uuid, name, color)); }
+    public List<String> neighborLines(long now, List<String> sidebar, UUID self) {
+        List<Neighbors.Player> players = neighborPlayers; neighborPlayers = new java.util.ArrayList<Neighbors.Player>();
+        return neighbors.poll(now, sidebar, self, players, service);
+    }
     /** Chat line for a player blacklisted for cheating; null while unknown, "" when there is nothing to report. */
     public String cheaterLine(UUID uuid, String coloredName) { return service.cheaterLine(uuid, coloredName); }
     /** "/statsbw NAME" or "/check NAME" (command: with the slash), see StatsLookup: start on the game thread, then print what {@link #lookupLines} returns. */
-    public void startLookup(String command, String name, UUID online, String color) { lookups.start(command, name, online, color); }
+    public void startLookup(String command, String name, UUID online, String color, String note) { lookups.start(command, name, online, color, note); }
     public List<String> lookupLines() { return lookups.poll(); }
     /** "pending", "npc", "nick_or_unavailable" or an error state. */
     public String alertState(UUID uuid) { return service.alertState(uuid); }

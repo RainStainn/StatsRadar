@@ -8,7 +8,7 @@ import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.util.BlockPos;
 
-/** /statsbw NAME (stats and tags) and /check NAME (what each blacklist says) in the chat. Handled locally, never sent to the server. */
+/** /statsbw NAME (stats and tags), /check NAME (what each blacklist says) and /srnote NAME NOTE (your own note) in the chat. Handled locally, never sent to the server. */
 final class LookupCommand extends CommandBase {
     private final String name;
     private final MatchWatcher watcher;
@@ -18,7 +18,10 @@ final class LookupCommand extends CommandBase {
     @Override public String getCommandUsage(ICommandSender sender) { return "/" + name + " <player name>"; }
     @Override public boolean canCommandSenderUseCommand(ICommandSender sender) { return true; }
     /** A missing or impossible name is answered with the usage line. */
-    @Override public void processCommand(ICommandSender sender, String[] args) { watcher.lookup("/" + name, args.length == 1 ? args[0] : ""); }
+    @Override public void processCommand(ICommandSender sender, String[] args) {
+        boolean note = name.equals("srnote") && args.length > 1;
+        watcher.lookup("/" + name, args.length == 1 || note ? args[0] : "", note ? String.join(" ", java.util.Arrays.asList(args).subList(1, args.length)) : null);
+    }
 
     /** Tab completes the names of the players in the lobby. */
     @Override public List<String> addTabCompletionOptions(ICommandSender sender, String[] args, BlockPos pos) {

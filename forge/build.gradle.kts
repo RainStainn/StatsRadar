@@ -33,7 +33,8 @@ val sharedSources = tasks.register<Sync>("sharedSources") {
         include("local/bedwarstab/config/DataPaths.java", "local/bedwarstab/config/DisplaySettings.java", "local/bedwarstab/config/ColumnOrder.java", "local/bedwarstab/config/ServerHosts.java")
     }
     from("../src/core") {
-        include("local/bedwarstab/core/StatsService.java", "local/bedwarstab/core/StatsLookup.java", "local/bedwarstab/core/Blacklists.java", "local/bedwarstab/core/Prestige.java", "local/bedwarstab/core/RoundStartTracker.java")
+        include("local/bedwarstab/core/StatsService.java", "local/bedwarstab/core/StatsLookup.java", "local/bedwarstab/core/Blacklists.java", "local/bedwarstab/core/Prestige.java", "local/bedwarstab/core/RoundStartTracker.java",
+            "local/bedwarstab/core/Neighbors.java", "local/bedwarstab/core/ChatStats.java", "local/bedwarstab/core/PlayerNotes.java", "local/bedwarstab/core/KeyReminder.java")
     }
     into(layout.buildDirectory.dir("generated/shared"))
 }

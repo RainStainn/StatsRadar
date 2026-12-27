@@ -184,7 +184,7 @@ public final class StatsService implements AutoCloseable {
             if (entry != null && state.equals("ready")) {
                 lines.add(CHAT_PREFIX + entry.stats.fields.get(Category.STARS) + " " + coloredName);
                 lines.add(CHAT_PREFIX + statList(entry.stats, Category.FKDR, Category.WLR, Category.BBLR, Category.KDR));
-                lines.add(CHAT_PREFIX + statList(entry.stats, Category.WINS, Category.FINAL_KILLS, Category.BEDS_BROKEN));
+                lines.add(CHAT_PREFIX + statList(entry.stats, Category.WINS, Category.WINSTREAK, Category.FINAL_KILLS, Category.BEDS_BROKEN));
             } else lines.add(CHAT_PREFIX + coloredName + "§7: " + lookupProblem(state));
             lines.add(CHAT_PREFIX + "§7Blacklist: " + lookupTags(entry));
             return lines;
@@ -446,9 +446,9 @@ public final class StatsService implements AutoCloseable {
         try {
             if (!awaitPermit(hypixel, 250)) return;
             Reply r = transport.fetch("https://api.hypixel.net/v2/player?uuid=" + uuid.toString().replace("-", ""), "API-Key", key);
-            if (closed) return;
+            // A late answer for a replaced key must not touch the new key's state.
+            if (closed || !key.equals(hypixelKey)) return;
             long completed = clock.getAsLong(); updateGate(hypixel, r, completed);
-            if (!key.equals(hypixelKey)) return;
             synchronized (cache) {
                 entry.stats = r.code == 200 ? parseValues(r.body, selectedMode) : null;
                 entry.bw = entry.stats != null ? entry.stats.format(display) : "§eBW:" + label(r.code);
@@ -539,9 +539,10 @@ public final class StatsService implements AutoCloseable {
             boolean modeChanged = !newMode.equals(mode);
             if (!hypixelChanged && !listChanged && !modeChanged) return;
             synchronized (cache) {
-                hypixelKey = newHypixel; mode = newMode;
-                // A display/mode change must not defeat a provider's rate limit or invalid-key gate.
+                // A display/mode change must not defeat a provider's rate limit or invalid-key gate. Reset before the new key
+                // is visible, so the key reminder never blames it for the old one.
                 if (hypixelChanged) synchronized (hypixel) { hypixel.invalidKey = false; hypixel.until = 0; hypixel.notifyAll(); }
+                hypixelKey = newHypixel; mode = newMode;
                 for (Entry entry : cache.values()) {
                     if (hypixelChanged || modeChanged) { entry.stats = null; entry.bw = "§8BW:…"; entry.statsDue = 0; }
                 }
@@ -627,6 +628,25 @@ public final class StatsService implements AutoCloseable {
         }
         return true;
     }
+    // ---------- /config: extra chat lines ----------
+    private static final String[] EXTRA_SETTINGS = {"showNeighbors", "showChatStats"}, EXTRA_LABELS = {"Neighbor teams", "Stats in chat"};
+    private volatile boolean neighbors = true, chatStats = true;
+    boolean neighborsEnabled() { return neighbors; }
+    boolean chatStatsEnabled() { return chatStats; }
+    static int extraCount() { return EXTRA_SETTINGS.length; }
+    String extraLabel(int index) { return EXTRA_LABELS[index] + ": " + ((index == 0 ? neighbors : chatStats) ? "§aON" : "§cOFF"); }
+    void toggleExtra(int index) throws IOException {
+        final boolean next = !(index == 0 ? neighbors : chatStats);
+        DisplaySettings.update(settingsRoot, p -> p.setProperty(EXTRA_SETTINGS[index], Boolean.toString(next)));
+        if (index == 0) neighbors = next; else chatStats = next;
+    }
+    private PlayerNotes notes; private KeyReminder keyReminder;
+    synchronized PlayerNotes notes() { if (notes == null) notes = new PlayerNotes(settingsRoot); return notes; }
+    /** Reminder about an ending or rejected Hypixel key, once per key; null when there is nothing to say. */
+    synchronized String keyNotice() {
+        if (keyReminder == null) keyReminder = new KeyReminder(settingsRoot);
+        return keyReminder.poll(hypixelKey, hypixel.invalidKey, clock.getAsLong());
+    }
     // ---------- order of the Tab columns ----------
     private volatile List<String> columnOrder = ColumnOrder.DEFAULT;
     /** Header names of the visible columns, left to right. */
@@ -641,6 +661,7 @@ public final class StatsService implements AutoCloseable {
     }
     private void applyAlertThresholds(Properties p) {
         columnOrder = ColumnOrder.parse(p.getProperty(ColumnOrder.SETTING));
+        neighbors = Boolean.parseBoolean(p.getProperty(EXTRA_SETTINGS[0], "true")); chatStats = Boolean.parseBoolean(p.getProperty(EXTRA_SETTINGS[1], "true"));
         alertStars = alertStars(p.getProperty("alertStars"));
         alertFkdrHundredths = alertFkdrHundredths(p.getProperty("alertFkdr"));
     }
@@ -718,7 +739,7 @@ public final class StatsService implements AutoCloseable {
             }
             conn.setConnectTimeout(5000); conn.setReadTimeout(5000); conn.setInstanceFollowRedirects(false);
             if (!header.isEmpty()) conn.setRequestProperty(header, key);
-            conn.setRequestProperty("User-Agent", "StatsRadar/1.0.0");
+            conn.setRequestProperty("User-Agent", "StatsRadar/1.1.0");
             conn.setRequestProperty("Accept", "application/json");
             int code = conn.getResponseCode();
             String body = "";
@@ -794,6 +815,7 @@ public final class StatsService implements AutoCloseable {
             fields.put(Category.STARS, Prestige.format(stars));
             fields.put(Category.FKDR, color + ratio(kills, deaths) + " FKDR");
             fields.put(Category.WINS, countColor(Category.WINS, wins) + compact(wins) + " W");
+            fields.put(Category.WINSTREAK, winstreak(bw, prefix + "winstreak") + " WS");
             fields.put(Category.WLR, wlrColor(wins, losses) + ratio(wins, losses) + " WLR");
             fields.put(Category.FINAL_KILLS, "§b" + compact(kills) + " FK");
             fields.put(Category.FINAL_DEATHS, countColor(Category.FINAL_DEATHS, deaths) + compact(deaths) + " FD");
@@ -819,6 +841,12 @@ public final class StatsService implements AutoCloseable {
         long number = value.getAsBigDecimal().longValueExact();
         if (number < 0) throw new IllegalArgumentException("Negative counter");
         return number;
+    }
+    /** Players can hide their winstreak; Hypixel then leaves the value out, which is not the same as 0. */
+    static String winstreak(JsonObject bw, String key) {
+        if (!bw.has(key)) return "§8?";
+        long streak = number(bw, key);
+        return (streak >= 100 ? "§5" : streak >= 50 ? "§c" : streak >= 25 ? "§6" : streak >= 10 ? "§e" : streak >= 5 ? "§a" : streak >= 1 ? "§f" : "§7") + streak;
     }
     static String compact(long n) { return n >= 10000 ? String.format(Locale.ROOT, "%.1fk", n / 1000d) : Long.toString(n); }
     static String countColor(Category category, long count) {

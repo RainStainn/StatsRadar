@@ -61,7 +61,7 @@ final class TabRenderer {
     /** Header row plus one row per player: star tag, name, then the categories enabled in /config. */
     private String[][] table(List<NetworkPlayerInfo> players, DisplaySettings selection) {
         List<Category> columns = new ArrayList<Category>();
-        for (Category c : new Category[]{Category.FKDR, Category.BBLR, Category.WLR, Category.WINS, Category.FINAL_KILLS,
+        for (Category c : new Category[]{Category.FKDR, Category.BBLR, Category.WLR, Category.WINS, Category.WINSTREAK, Category.FINAL_KILLS,
             Category.FINAL_DEATHS, Category.BEDS_BROKEN, Category.BEDS_LOST, Category.KDR})
             if (selection.enabled(c)) columns.add(c);
         if (selection.enabled(Category.BLACKLIST)) columns.add(Category.BLACKLIST);

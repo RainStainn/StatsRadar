@@ -51,8 +51,14 @@ final class ModSettings {
             try { stats.toggleList(id - categories.length - 1); message = "§aBlacklists saved"; }
             catch (IOException e) { message = "§cSaving failed – blacklists unchanged"; }
         }
-        // Categories, nametag stats, one switch per blacklist, status line.
-        String[] labels = new String[categories.length + ModStats.listCount() + 2];
+        int extras = categories.length + ModStats.listCount() + 1;
+        if (id >= extras && id < extras + ModStats.extraCount()) {
+            try { stats.toggleExtra(id - extras); message = "§aSaved"; }
+            catch (IOException e) { message = "§cSaving failed – setting unchanged"; }
+        }
+        // Categories, nametag stats, one switch per blacklist, neighbors and chat stats, status line.
+        String[] labels = new String[extras + ModStats.extraCount() + 1];
+        for (int i = 0; i < ModStats.extraCount(); i++) labels[extras + i] = stats.extraLabel(i);
         for (int i = 0; i < ModStats.listCount(); i++) labels[categories.length + 1 + i] = stats.listLabel(i);
         for (Category category : categories)
             labels[category.ordinal()] = category.label + ": " + (stats.displaySettings().enabled(category) ? "§aON" : "§cOFF");
