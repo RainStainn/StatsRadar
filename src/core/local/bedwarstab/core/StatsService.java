@@ -671,7 +671,10 @@ public final class StatsService implements AutoCloseable {
     private void listResult(ListState list, String credential, Entry entry, Blacklists.Result result, long due) {
         synchronized (cache) {
             if (!credential.equals(list.credential)) return;
-            entry.lists[list.provider.ordinal()] = result; entry.listDue[list.provider.ordinal()] = due;
+            // A used-up request limit does not make an earlier answer wrong.
+            Blacklists.Result before = entry.lists[list.provider.ordinal()];
+            if (!"LIMIT".equals(result.error) || before == null || before.error != null) entry.lists[list.provider.ordinal()] = result;
+            entry.listDue[list.provider.ordinal()] = due;
         }
     }
     private boolean awaitPermit(Gate gate, long fallbackMillis) throws InterruptedException {
@@ -696,7 +699,8 @@ public final class StatsService implements AutoCloseable {
      * evenly until its window resets, so the limit is never hit. Without quota headers: a fixed interval.
      */
     static long spacing(Gate gate, long now, long fallbackMillis) {
-        if (gate.remaining < 0) return fallbackMillis;
+        // Caramel sends the quota left but not when it starts again: a burst would only run into its limit.
+        if (gate.remaining < 0 || gate.resetAt == 0) return fallbackMillis;
         if (gate.remaining > QUOTA_RESERVE) return 0;
         long window = Math.max(0, gate.resetAt - now);
         return Math.max(fallbackMillis, window / Math.max(1, gate.remaining));

@@ -9,7 +9,11 @@ import java.util.regex.Pattern;
  * the game thread and never wait; the name lookup runs in the background. Java 8 compatible: shared with the Forge mod.
  */
 final class StatsLookup {
-    static final String STATS = "/statsbw", CHECK = "/check", DENICK = "/denick", NOTE = "/srnote";
+    static final String STATS = "/statsbw", CHECK = "/check", DENICK = "/denick", NOTE = "/srnote", HELP = "/srhelp";
+    private static final String[] HELP_LINES = {"/config §7– settings, columns, blacklists and API keys", "/statsbw <player> §7– Bed Wars stats and blacklist tags",
+        "/check <player> §7– what each blacklist says about a player", "/srnote <player> <note> §7– your own note; §f-§7 removes it, without a note it is shown",
+        "/denick <nick> §7– look up a nick (needs a Denicker or TrickAPI key)", "/denick <nick> final_kills <number> §7– narrow it down; also beds_broken, kill_messages …",
+        "/srhelp §7– this list"};
     static String usage(String command) {
         return StatsService.CHAT_PREFIX + (command.equals(DENICK)
             ? "§7Usage: §f/denick <nick> [final_kills|beds_broken|kill_messages|cosmetic_type] <value>"
@@ -38,7 +42,7 @@ final class StatsLookup {
     /** The command a chat text starts with, or null for another command or ordinary chat. */
     static String commandIn(String text) {
         String first = text == null ? "" : text.trim().split("\\s+")[0];
-        return first.equalsIgnoreCase(STATS) ? STATS : first.equalsIgnoreCase(CHECK) ? CHECK : first.equalsIgnoreCase(DENICK) ? DENICK : first.equalsIgnoreCase(NOTE) ? NOTE : null;
+        return first.equalsIgnoreCase(STATS) ? STATS : first.equalsIgnoreCase(CHECK) ? CHECK : first.equalsIgnoreCase(DENICK) ? DENICK : first.equalsIgnoreCase(NOTE) ? NOTE : first.equalsIgnoreCase(HELP) ? HELP : null;
     }
     /** The typed name, "" when it is missing or impossible, null when the text is another command or ordinary chat. */
     static String nameIn(String text) {
@@ -73,6 +77,11 @@ final class StatsLookup {
     }
     /** raw: the whole typed command, for a note or a denick filter. */
     void start(String command, String name, String raw, UUID online, String color) {
+        if (command.equals(HELP)) {
+            ready.add(StatsService.CHAT_PREFIX + "§7Commands, handled only on your PC:");
+            for (String line : HELP_LINES) ready.add("§f" + line);
+            return;
+        }
         final String note = noteIn(raw);
         if (name == null || !NAME.matcher(name).matches()) { ready.add(usage(command)); return; }
         if (!command.equals(DENICK) && online != null && online.version() != 4 && online.version() != 2) {

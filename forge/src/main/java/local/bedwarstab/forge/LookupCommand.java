@@ -8,14 +8,14 @@ import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.util.BlockPos;
 
-/** /statsbw, /check, /srnote and /denick in the chat. Handled locally, never sent to the server. */
+/** /statsbw, /check, /srnote, /denick and /srhelp in the chat. Handled locally, never sent to the server. */
 final class LookupCommand extends CommandBase {
     private final String name;
     private final MatchWatcher watcher;
     LookupCommand(String name, MatchWatcher watcher) { this.name = name; this.watcher = watcher; }
 
     @Override public String getCommandName() { return name; }
-    @Override public String getCommandUsage(ICommandSender sender) { return name.equals("denick") ? "/denick <nick> [filter value]" : "/" + name + " <player name>"; }
+    @Override public String getCommandUsage(ICommandSender sender) { return name.equals("srhelp") ? "/srhelp" : name.equals("denick") ? "/denick <nick> [filter value]" : "/" + name + " <player name>"; }
     @Override public boolean canCommandSenderUseCommand(ICommandSender sender) { return true; }
     /** A missing or impossible name is answered with the usage line. */
     @Override public void processCommand(ICommandSender sender, String[] args) {

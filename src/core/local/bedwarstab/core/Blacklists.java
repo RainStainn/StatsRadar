@@ -179,7 +179,8 @@ final class Blacklists {
         for (Provider p : Provider.values()) if (active[p.ordinal()]) {
             any = true;
             Result result = results[p.ordinal()];
-            if (result == null) loading = true;
+            // A request limit ends by itself and the player is asked again, so it counts as loading, not as clean.
+            if (result == null || "LIMIT".equals(result.error)) loading = true;
             else if (result.error != null) return (result.error.equals("AUTH") ? "§c" : "§e") + p.letter + ":" + result.error;
         }
         return !any ? "§8KEY" : loading ? "§8…" : "§8–";

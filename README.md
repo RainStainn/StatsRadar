@@ -35,6 +35,7 @@ You only need the installer from Releases. The folders here contain source code,
 - **Stats in chat:** stars and FKDR in front of messages from players in your lobby. Only you see them. Both can be switched off in `/config` → **Lobby alerts**.
 - **`/srnote <player> <note>`** saves your own note about a player, only on your PC. It appears in your chat when you meet them again; `-` as the note removes it.
 - A **reminder** in chat about two hours before your 24-hour Hypixel key ends, and when Hypixel rejects it.
+- **`/srhelp`** lists all StatsRadar commands in your chat.
 - Masked API key fields; keys can be changed while you play.
 - **Inject** and **Deactivate** for a prepared game session.
 - Optional additional Hypixel server addresses for proxies.

@@ -33,6 +33,25 @@ public class ExtrasTest {
         check(StatsLookup.noteIn("/srnote Name two words").equals("two words") && StatsLookup.noteIn("/srnote Name") == null && StatsLookup.noteIn("/check Name x") == null, "note text");
         check("Name".equals(StatsLookup.nameIn("/SRNOTE Name two words")) && "".equals(StatsLookup.nameIn("/check two words")) && StatsLookup.nameIn("/srnotes Name") == null, "command names");
 
+        StatsService.Gate gate = new StatsService.Gate();
+        StatsService.updateGate(gate, new StatsService.Reply(200, "", "119", "", ""), 1000);
+        check(StatsService.spacing(gate, 1000, 550) == 550, "no burst when a list does not say when its quota starts again");
+        StatsService.updateGate(gate, new StatsService.Reply(200, "", "119", "60", ""), 1000);
+        check(StatsService.spacing(gate, 1000, 550) == 0, "plenty of quota with a known reset: no waiting");
+        int lists = Blacklists.Provider.values().length, last = lists - 1; boolean[] active = new boolean[lists]; Arrays.fill(active, true);
+        Blacklists.Result[] answers = new Blacklists.Result[lists];
+        Arrays.fill(answers, Blacklists.Result.of(new EnumMap<>(Blacklists.Kind.class)));
+        check(plain(Blacklists.cell(answers, active)).equals("–"), "clean");
+        answers[last] = Blacklists.Result.error("LIMIT"); check(plain(Blacklists.cell(answers, active)).equals("…"), "a request limit is neither an error text nor clean: " + Blacklists.cell(answers, active));
+        answers[last] = Blacklists.Result.error("NET"); check(plain(Blacklists.cell(answers, active)).equals("C:NET"), "real errors stay visible");
+        try (StatsService service = new StatsService(Files.createTempDirectory(root, "help-"), (url, header, value) -> new StatsService.Reply(0, "", "", "", ""), System::currentTimeMillis, false)) {
+            StatsLookup lookup = new StatsLookup(service); String typed = "/SrHelp";
+            check("".equals(StatsLookup.nameIn(typed)) && StatsLookup.nameIn("/srhelper") == null, "/srhelp is recognized");
+            lookup.start(StatsLookup.commandIn(typed), "", typed, null, "§f"); String help = String.join("\n", lookup.poll());
+            for (String command : new String[]{"/config", StatsLookup.STATS, StatsLookup.CHECK, StatsLookup.NOTE, StatsLookup.DENICK, StatsLookup.HELP}) check(help.contains("§f" + command), "help names " + command);
+            check(!help.contains("Usage"), "no usage error");
+        }
+
         long hour = 3600000L, start = 1000000000000L; String key = "11111111-2222-3333-4444-555555555555";
         KeyReminder reminder = new KeyReminder(root);
         check(reminder.poll("", false, start) == null && reminder.poll(key, false, start) == null && reminder.poll(key, false, start + 21 * hour) == null, "no early reminder");

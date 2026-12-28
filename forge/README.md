@@ -34,6 +34,7 @@ You can also use commands:
 
 | Command | What it does |
 |---|---|
+| `/srhelp` | list all commands in your chat |
 | `/config` | open the settings |
 | `/statsbw <player>` | show a player's Bed Wars stats and blacklist tags in your chat |
 | `/check <player>` | ask your blacklists whether a player is reported for cheating |
