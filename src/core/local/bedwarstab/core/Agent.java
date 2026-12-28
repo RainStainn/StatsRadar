@@ -112,13 +112,7 @@ public final class Agent {
             StatsService current = service;
             if (current == null) { tabOutcome = "service_inactive"; return original; }
             if (!current.displaySettings().any()) { tabOutcome = "all_categories_hidden"; return original; }
-            if (uuid.version() != 4) {
-                if (uuid.version() == 2) { tabOutcome = "nick_or_npc"; return original + " §8[NICK/NPC]"; }
-                String nick = String.valueOf(profile.getClass().getMethod("getName").invoke(profile));
-                UUID real = current.nickUuid(nick);
-                if (real == null) { tabOutcome = "nick_lookup_pending"; return original + " §8[NICK/NPC]"; }
-                uuid = real;
-            }
+            if (uuid.version() != 4) { tabOutcome = "nick_or_npc"; return original + " §8[NICK/NPC]"; }
             String suffix = current.suffix(uuid);
             tabOutcome = suffix.isEmpty() ? "empty_suffix" : "suffix_added";
             return original + suffix;
@@ -169,15 +163,7 @@ public final class Agent {
             try {
                 Object profile = profileGetters.get(players[r].getClass()).invoke(players[r]);
                 UUID uuid = (UUID) profile.getClass().getMethod("getId").invoke(profile);
-                if (uuid == null) { table[r + 1][0] = "§8NICK/NPC"; continue; }
-                if (uuid.version() != 4) {
-                    if (uuid.version() == 2) { table[r + 1][0] = "§8NICK/NPC"; continue; }
-                    String nick = String.valueOf(profile.getClass().getMethod("getName").invoke(profile));
-                    UUID real = current.nickUuid(nick);
-                    if (real == null) { table[r + 1][0] = "§8NICK/NPC"; continue; }
-                    uuid = real;
-                    table[r + 1][0] = "§eDENICKED";
-                }
+                if (uuid == null || uuid.version() != 4) { table[r + 1][0] = "§8NICK/NPC"; continue; }
                 String[] values = current.tableCells(uuid, fetch);
                 int offset = selection.enabled(Category.STARS) ? 1 : 0;
                 if (offset != 0) table[r + 1][0] = values[0];

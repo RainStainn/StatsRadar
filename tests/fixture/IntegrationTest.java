@@ -71,7 +71,7 @@ public class IntegrationTest {
         if (chat.forwarded != 1 || menu == null || !menu.getClass().getName().equals("BedwarsTabConfigScreen")) throw new AssertionError("/config did not open locally");
         if (menu.d() || menu.buttons().size() != 7) throw new AssertionError("menu buttons/pause behavior: " + menu.buttons().size());
         // Every page: opens, stays on screen without overlaps at all sizes, Back returns to the start page.
-        int[] buttonCount = {7, 15, 9, 2, 4, 4}, fieldCount = {0, 0, 0, 7, 2, 0};
+        int[] buttonCount = {7, 15, 9, 2, 4, 4}, fieldCount = {0, 0, 0, 5, 2, 0};
         for (int page = 0; page < buttonCount.length; page++) {
             if (page > 0) { menu.click(400 + page); menu = ave.A().m; }
             for (int[] resolution : new int[][]{{320,240},{427,240},{854,480}}) {

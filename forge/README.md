@@ -8,7 +8,6 @@ StatsRadar as a regular Forge mod: Bed Wars stats right inside Minecraft, withou
 - **Nametags:** stars and FKDR as an extra line above other players' names. It follows Minecraft's own visibility rules, so there is no line for invisible players or hidden team names.
 - **Auto `/who`** when a Bed Wars round starts
 - **Chat notice** for strong opponents (by default over 400 stars or FKDR above 5; both limits can be changed in `/config`) for nicked players and for players blacklisted for cheating
-- **`/denick <nick>`** checks Denicker and TrickAPI, then shows the real name, Bed Wars stars, FKDR and configured blacklist tags. Off until you enter a key for one of them under `/config` → API keys. Identifying nicked players is against Hypixel's API policy. Use it at your own risk.
 - **`/statsbw <player>`** shows any player's Bed Wars stats and blacklist tags in your chat
 - **`/check <player>`** asks your blacklists whether a player is reported for cheating
 - **Neighbor teams:** the stats of the two teams next to yours in your chat when a round starts
@@ -39,10 +38,6 @@ You can also use commands:
 | `/statsbw <player>` | show a player's Bed Wars stats and blacklist tags in your chat |
 | `/check <player>` | ask your blacklists whether a player is reported for cheating |
 | `/srnote <player> <note>` | save a note about a player; without a note it shows yours, `-` removes it |
-| `/denick <nick>` | find a saved match for a nick and show the real player's stars, FKDR and blacklist tags |
-| `/denick <nick> final_kills <number>` | search recent nick records by an observed final-kill counter |
-| `/denick <nick> beds_broken <number>` | search recent nick records by an observed beds counter |
-| `/denick <nick> kill_messages <id>` | search by an observed Bed Wars kill-message cosmetic, e.g. `killmessages_dramatic` |
 | `/statsradar key <key>` | save your Hypixel API key |
 | `/statsradar urchin <key>` | save your Urchin key |
 | `/statsradar mode <overall\|solo\|doubles\|3s\|4s\|4v4>` | Bed Wars mode used for the stats |
@@ -54,7 +49,7 @@ If you also use the StatsRadar desktop app, you don't have to enter anything twi
 
 - Keys are stored only on your PC and are never shown again in game.
 - StatsRadar commands are handled locally by Forge and are never sent to the server.
-- The mod asks the Hypixel API and enabled blacklists for player UUIDs. For `/statsbw`, `/check` and `/srnote`, a name outside your lobby is sent to Mojang to find its UUID. `/denick` sends the nick to Denicker and TrickAPI with the keys you enter for those services; the resolved UUID is then used for stats and blacklist requests. Your notes stay on your PC.
+- The mod asks the Hypixel API and the blacklists you set up for the players in your game and those you look up. For `/statsbw`, `/check` and `/srnote`, the name of a player who is not in your lobby is sent to Mojang to find their account. Your notes stay on your PC. No other data is sent.
 - The mod is only active on Hypixel and on addresses you explicitly allow.
 
 ## Hypixel rules

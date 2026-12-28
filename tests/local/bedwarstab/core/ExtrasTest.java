@@ -47,8 +47,8 @@ public class ExtrasTest {
         try (StatsService service = new StatsService(Files.createTempDirectory(root, "help-"), (url, header, value) -> new StatsService.Reply(0, "", "", "", ""), System::currentTimeMillis, false)) {
             StatsLookup lookup = new StatsLookup(service); String typed = "/SrHelp";
             check("".equals(StatsLookup.nameIn(typed)) && StatsLookup.nameIn("/srhelper") == null, "/srhelp is recognized");
-            lookup.start(StatsLookup.commandIn(typed), "", typed, null, "§f"); String help = String.join("\n", lookup.poll());
-            for (String command : new String[]{"/config", StatsLookup.STATS, StatsLookup.CHECK, StatsLookup.NOTE, StatsLookup.DENICK, StatsLookup.HELP}) check(help.contains("§f" + command), "help names " + command);
+            lookup.start(StatsLookup.commandIn(typed), "", null, "§f"); String help = String.join("\n", lookup.poll());
+            for (String command : new String[]{"/config", StatsLookup.STATS, StatsLookup.CHECK, StatsLookup.NOTE, StatsLookup.HELP}) check(help.contains("§f" + command), "help names " + command);
             check(!help.contains("Usage"), "no usage error");
         }
 
