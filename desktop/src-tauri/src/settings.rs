@@ -67,6 +67,8 @@ pub struct AppSettings {
     pub xadia: String,
     #[serde(default)]
     pub watcher: String,
+    #[serde(default)]
+    pub stain: String,
     pub mode: String,
     pub aliases: String,
 }
@@ -79,6 +81,7 @@ pub fn load(dir: &Path) -> Result<AppSettings, String> {
         urchin: p.get_or("urchinKey", "").to_string(),
         xadia: p.get_or("xadiaKey", "").to_string(),
         watcher: p.get_or("watcherKey", "").to_string(),
+        stain: p.get_or("stainKey", "").to_string(),
         mode,
         aliases: p.get_or("hypixelAliases", "").to_string(),
     })
@@ -104,6 +107,7 @@ pub fn save(dir: &Path, settings: &AppSettings) -> Result<(), String> {
         ("urchinKey", key("Urchin", &settings.urchin)?),
         ("xadiaKey", key("Xadia", &settings.xadia)?),
         ("watcherKey", key("Watcher", &settings.watcher)?),
+        ("stainKey", key("Stain", &settings.stain)?),
     ];
     update(dir, |p| {
         p.set("hypixelKey", &hypixel);
@@ -164,11 +168,11 @@ mod tests {
     fn blacklist_keys_are_checked() {
         let dir = temp_dir();
         let good = AppSettings { mode: "overall".into(), urchin: " u-1 ".into(), xadia: "https://xadia.club/cubelify?key=x-1&id={{id}}".into(),
-            watcher: "w-1".into(), ..AppSettings::default() };
+            watcher: "w-1".into(), stain: "s-1".into(), ..AppSettings::default() };
         save(&dir, &good).unwrap();
         let s = load(&dir).unwrap();
         assert_eq!((s.urchin.as_str(), s.xadia.as_str()), ("u-1", "x-1"));
-        assert_eq!(s.watcher, "w-1");
+        assert_eq!((s.watcher.as_str(), s.stain.as_str()), ("w-1", "s-1"));
         for wrong in ["https://a.example", "two words", "secret-ä"] {
             let error = save(&dir, &AppSettings { mode: "overall".into(), urchin: wrong.into(), ..AppSettings::default() }).unwrap_err();
             assert_eq!(error, "Urchin: this is not a valid key"); // never the value itself

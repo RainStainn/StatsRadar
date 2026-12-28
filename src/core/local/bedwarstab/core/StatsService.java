@@ -39,7 +39,10 @@ public final class StatsService implements AutoCloseable {
     private final Transport transport;
     private final LongSupplier clock;
     private final Set<HttpURLConnection> connections = ConcurrentHashMap.newKeySet();
-    @FunctionalInterface interface Transport { Reply fetch(String address, String header, String key); }
+    @FunctionalInterface interface Transport {
+        Reply fetch(String address, String header, String key);
+        default Reply post(String address, String header, String key, String json) { return fetch(address, header, key); }
+    }
 
     /**
      * Per-provider pacing. {@code remaining}/{@code resetAt} come from the provider's own RateLimit headers;
@@ -57,7 +60,9 @@ public final class StatsService implements AutoCloseable {
         volatile String credential = ""; volatile boolean on = true;
         ListState(final Blacklists.Provider provider) {
             this.provider = provider;
-            requests = new ThreadPoolExecutor(2, 2, 0, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(32),
+            // With several players per request, one worker is enough and never asks for a player twice.
+            int workers = provider.batch() > 1 ? 1 : 2;
+            requests = new ThreadPoolExecutor(workers, workers, 0, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(32),
                 r -> { Thread thread = new Thread(r, "BedwarsTab-" + provider.title); thread.setDaemon(true); return thread; });
         }
         boolean active() { return on && (!credential.isEmpty() || !provider.needsKey()); }
@@ -81,7 +86,10 @@ public final class StatsService implements AutoCloseable {
         this.settingsRoot = root;
         this.clock = clock;
         this.scheduled = schedule;
-        this.transport = transport == null ? this::fetch : transport;
+        this.transport = transport != null ? transport : new Transport() {
+            @Override public Reply fetch(String address, String header, String key) { return StatsService.this.fetch(address, header, key, null); }
+            @Override public Reply post(String address, String header, String key, String json) { return StatsService.this.fetch(address, header, key, json); }
+        };
         Properties p = DisplaySettings.read(root);
         hypixelKey = p.getProperty("hypixelKey", "").trim();
         denickerKey = p.getProperty("denickerKey", "").trim();
@@ -654,6 +662,7 @@ public final class StatsService implements AutoCloseable {
         if (now < list.gate.until) { listResult(list, credential, entry, Blacklists.Result.error("LIMIT"), list.gate.until); return; }
         try {
             if (!awaitPermit(list.gate, list.provider.paceMillis)) return;
+            if (list.provider.batch() > 1) { fetchBatch(list, credential, uuid, entry); return; }
             String address = Blacklists.address(list.provider, uuid);
             Reply r = transport.fetch(address, list.provider.header(), list.provider.headerValue(credential));
             // A late answer for a replaced key must not touch the new key's state.
@@ -667,6 +676,33 @@ public final class StatsService implements AutoCloseable {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             if (!closed) { listResult(list, credential, entry, Blacklists.Result.error("?"), clock.getAsLong() + 60000); log(list.provider.title + " worker: " + e.getClass().getSimpleName()); }
         }
+    }
+    /** Asks for this player and every other one who is due, so a whole lobby costs one request. */
+    private void fetchBatch(ListState list, String credential, UUID uuid, Entry entry) {
+        int index = list.provider.ordinal();
+        List<UUID> players = new ArrayList<>(); List<Entry> entries = new ArrayList<>();
+        players.add(uuid); entries.add(entry);
+        synchronized (cache) {
+            long now = clock.getAsLong(); boolean column = display.enabled(Category.BLACKLIST);
+            for (Map.Entry<UUID, Entry> other : cache.entrySet()) {
+                Entry next = other.getValue();
+                if (players.size() >= list.provider.batch()) break;
+                if (next != entry && now - next.seen <= 15000 && (column || next.listWanted) && now >= next.listDue[index]) { players.add(other.getKey()); entries.add(next); }
+            }
+        }
+        List<Blacklists.Result> results; long due;
+        try {
+            Reply r = transport.post(Blacklists.address(list.provider, uuid), list.provider.header(), list.provider.headerValue(credential), Blacklists.body(players));
+            if (closed || !credential.equals(list.credential)) return;
+            long completed = clock.getAsLong(); updateGate(list.gate, r, completed);
+            results = r.code == 200 ? Blacklists.parseBatch(list.provider, players, r.body) : Collections.nCopies(players.size(), Blacklists.Result.error(label(r.code)));
+            due = list.gate.invalidKey ? Long.MAX_VALUE : completed;
+        } catch (RuntimeException e) {
+            log(list.provider.title + " worker: " + e.getClass().getSimpleName());
+            results = Collections.nCopies(players.size(), Blacklists.Result.error("?")); due = clock.getAsLong();
+        }
+        for (int i = 0; i < players.size(); i++) listResult(list, credential, entries.get(i), results.get(i), due == Long.MAX_VALUE ? due
+            : Math.max(due + (results.get(i).error == null ? 300000 : 60000), list.gate.until));
     }
     private void listResult(ListState list, String credential, Entry entry, Blacklists.Result result, long due) {
         synchronized (cache) {
@@ -923,7 +959,8 @@ public final class StatsService implements AutoCloseable {
         String reset() { return reset; }
         String retryAfter() { return retryAfter; }
     }
-    private Reply fetch(String address, String header, String key) {
+    /** json: the body of a POST request, or null for GET. */
+    private Reply fetch(String address, String header, String key, String json) {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) URI.create(address).toURL().openConnection();
@@ -935,6 +972,12 @@ public final class StatsService implements AutoCloseable {
             if (!header.isEmpty()) conn.setRequestProperty(header, key);
             conn.setRequestProperty("User-Agent", "StatsRadar/1.1.0");
             conn.setRequestProperty("Accept", "application/json");
+            if (json != null) {
+                byte[] body = json.getBytes(StandardCharsets.UTF_8);
+                conn.setRequestMethod("POST"); conn.setDoOutput(true); conn.setRequestProperty("Content-Type", "application/json");
+                conn.setFixedLengthStreamingMode(body.length);
+                try (OutputStream stream = conn.getOutputStream()) { stream.write(body); }
+            }
             int code = conn.getResponseCode();
             String body = "";
             // A 404 body tells "player not listed" from "address not found".

@@ -18,7 +18,7 @@ if (appWindow) {
 
 const setStatus = (text) => { $("status").textContent = text; };
 const message = (error) => (typeof error === "string" ? error : (error && error.message) || String(error));
-const FIELDS = ["hypixel", "urchin", "xadia", "watcher", "mode", "aliases"];
+const FIELDS = ["hypixel", "urchin", "xadia", "watcher", "stain", "mode", "aliases"];
 const values = () => Object.fromEntries(FIELDS.map((id) => [id, $(id).value]));
 // Keys can also be entered in game (/config). Fields that were not edited here take over the saved value,
 // so saving or Inject never overwrites a newer key with an old one.

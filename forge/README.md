@@ -4,7 +4,7 @@ StatsRadar as a regular Forge mod: Bed Wars stats right inside Minecraft, withou
 
 ## Features
 
-- **Tab list:** stats table with stars in Hypixel prestige colours, FKDR, BBLR, WLR, wins, winstreak (`?` when hidden), finals, beds, tags from five blacklists in one column and HP
+- **Tab list:** stats table with stars in Hypixel prestige colours, FKDR, BBLR, WLR, wins, winstreak (`?` when hidden), finals, beds, tags from six blacklists in one column and HP
 - **Nametags:** stars and FKDR as an extra line above other players' names. It follows Minecraft's own visibility rules, so there is no line for invisible players or hidden team names.
 - **Auto `/who`** when a Bed Wars round starts
 - **Chat notice** for strong opponents (by default over 400 stars or FKDR above 5; both limits can be changed in `/config`) for nicked players and for players blacklisted for cheating
@@ -28,7 +28,7 @@ StatsRadar as a regular Forge mod: Bed Wars stats right inside Minecraft, withou
 
 - `/config` → **API keys …** → click the Hypixel field and paste your key (Ctrl+V); it is saved at once
 - Hypixel key: open the [Hypixel Developer Dashboard](https://developer.hypixel.net/), click **Login**, then **Create API Key** under **Development Key** and **Copy Key**. Renew it every 24 hours with **Regenerate API Key**. Hypixel warns against using keys in third-party mods, so use it at your own risk.
-- Blacklist keys are optional. Vega and Caramel work without one and are on from the start; the [main README](../README.md#api-keys-and-local-data) explains how to get keys for Urchin, Xadia and Watcher.
+- Blacklist keys are optional. Vega and Caramel work without one and are on from the start; the [main README](../README.md#api-keys-and-local-data) explains how to get keys for Urchin, Xadia, Watcher and Stain.
 
 You can also use commands:
 

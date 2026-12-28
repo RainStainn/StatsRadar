@@ -9,6 +9,7 @@ import java.util.*;
  * Urchin: GET https://api.urchin.gg/v3/player/tags?player=UUID, X-API-Key (https://api.urchin.gg/openapi.json).
  * Xadia: GET https://xadia.club/v1/player/UUID, X-API-Key (https://xadia.club/openapi.json), 600 requests / 5 min.
  * Watcher: https://docs.watchertag.com/docs, 60 requests / min. A player who is not listed is answered with 404.
+ * Stain: https://api.stainbot.workers.dev/openapi.json, 120 requests / min and 5000 / day; a request for 32 players counts once.
  * Vega: https://api.bordic.xyz/openapi.yaml (Aurora API) and Caramel: https://foo.aurevelle.men/docs, 120 / min.
  * The last two are public: they need no key and are asked unless they are switched off.
  */
@@ -19,6 +20,7 @@ final class Blacklists {
         URCHIN("Urchin", "U", "urchinKey", "tag_type", 1000),
         XADIA("Xadia", "X", "xadiaKey", "type", 500),
         WATCHER("Watcher", "W", "watcherKey", "type", 1050),
+        STAIN("Stain", "S", "stainKey", "reason", 550),
         VEGA("Vega", "V", null, "type", 600),
         CARAMEL("Caramel", "C", null, "type", 550);
         /** setting: where the key is stored, null for a public list (these come last). letter: marks this list behind a tag in the Tab column. typeField: the tag category in its answer. paceMillis: request interval without quota headers. */
@@ -29,11 +31,14 @@ final class Blacklists {
         }
         boolean needsKey() { return setting != null; }
         String key(Properties settings) { return needsKey() ? settings.getProperty(setting, "").trim() : ""; }
+        private boolean bearer() { return this == WATCHER || this == STAIN; }
+        /** Players asked for in one request. */
+        int batch() { return this == STAIN ? 32 : 1; }
         /** Request header for the key; "" sends none. */
         String header() {
-            return !needsKey() ? "" : this == WATCHER ? "Authorization" : "X-API-Key";
+            return !needsKey() ? "" : bearer() ? "Authorization" : "X-API-Key";
         }
-        String headerValue(String key) { return this == WATCHER ? "Bearer " + key : key; }
+        String headerValue(String key) { return bearer() ? "Bearer " + key : key; }
         static int keyCount() { int count = 0; for (Provider p : values()) if (p.needsKey()) count++; return count; }
     }
 
@@ -58,10 +63,33 @@ final class Blacklists {
             case URCHIN: return "https://api.urchin.gg/v3/player/tags?player=" + uuid;
             case XADIA: return "https://xadia.club/v1/player/" + uuid;
             case WATCHER: return "https://api.watchertag.com/api/v1/blacklist/bedwars?uuid=" + uuid;
+            case STAIN: return "https://api.stainbot.workers.dev/v1/check"; // POST, see body
             // Automatic tags are marked "not a cheating tag" by Vega itself.
             case VEGA: return "https://api.bordic.xyz/v3/player/blacklist?uuid=" + uuid + "&ignore_automatic_tags=true";
             default: return "https://foo.aurevelle.men/api/v1/player/" + uuid;
         }
+    }
+
+    /** Request body for several players. */
+    static String body(List<UUID> players) {
+        JsonArray list = new JsonArray();
+        for (UUID player : players) list.add(new JsonPrimitive(player.toString()));
+        JsonObject root = new JsonObject(); root.add("players", list); return root.toString();
+    }
+    /** One result per player in the order of the request; an answer that does not belong to its player is an error. */
+    static List<Result> parseBatch(Provider provider, List<UUID> players, String json) {
+        List<Result> results = new ArrayList<Result>();
+        JsonArray answers = null;
+        try { answers = JsonParser.parseString(json).getAsJsonObject().getAsJsonArray("results"); } catch (RuntimeException e) { /* every player gets an error */ }
+        for (int i = 0; i < players.size(); i++) {
+            Result result = Result.error("?");
+            try {
+                JsonObject answer = answers == null || answers.size() != players.size() ? null : answers.get(i).getAsJsonObject();
+                if (answer != null && text(answer, "input").equalsIgnoreCase(players.get(i).toString())) result = parse(provider, answer.toString());
+            } catch (RuntimeException e) { /* stays an error */ }
+            results.add(result);
+        }
+        return results;
     }
 
     /** The key as it is stored, or null when the input cannot be one. */
@@ -83,6 +111,7 @@ final class Blacklists {
             case URCHIN: case XADIA: clean = true; break;
             case WATCHER: return parse(provider, json);
             case VEGA: clean = json.contains("No data found"); break;
+            case STAIN: clean = false; break;
             default: clean = json.contains("player_not_found");
         }
         return clean ? Result.of(Collections.<Kind, Boolean>emptyMap()) : Result.error("HTTP404");
@@ -92,6 +121,7 @@ final class Blacklists {
         try {
             JsonObject root = JsonParser.parseString(json).getAsJsonObject();
             if (provider == Provider.WATCHER || provider == Provider.VEGA) return parseListed(provider, root);
+            if (provider == Provider.STAIN) return parseStatus(root);
             JsonArray tags = root.getAsJsonArray("tags");
             if (tags == null) return Result.error("?");
             Map<Kind, Boolean> found = new EnumMap<Kind, Boolean>(Kind.class);
@@ -104,6 +134,14 @@ final class Blacklists {
             }
             return Result.of(found);
         } catch (RuntimeException e) { return Result.error("?"); }
+    }
+    /** Stain only lists cheaters; the reason names the cheat. */
+    private static Result parseStatus(JsonObject root) {
+        String status = text(root, "status");
+        Map<Kind, Boolean> found = new EnumMap<Kind, Boolean>(Kind.class);
+        if (status.equals("listed")) found.put(Kind.CHEAT, text(root.getAsJsonObject("entry"), "confidence").equals("confirmed"));
+        else if (!status.equals("not_listed") && !status.equals("not_found")) return Result.error("?");
+        return Result.of(found);
     }
     /** Lists that answer "blacklisted: true/false" with at most one entry. */
     private static Result parseListed(Provider provider, JsonObject root) {

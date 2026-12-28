@@ -52,6 +52,8 @@ public class ExtrasTest {
             check(!help.contains("Usage"), "no usage error");
         }
 
+        stain(root);
+
         long hour = 3600000L, start = 1000000000000L; String key = "11111111-2222-3333-4444-555555555555";
         KeyReminder reminder = new KeyReminder(root);
         check(reminder.poll("", false, start) == null && reminder.poll(key, false, start) == null && reminder.poll(key, false, start + 21 * hour) == null, "no early reminder");
@@ -71,6 +73,39 @@ public class ExtrasTest {
         check(plain(StatsService.parseBedwars(json, "four_four", only)).equals("? WS"), "a hidden winstreak is not 0");
         check(ColumnOrder.parse("Name,Wins,HP").indexOf("WS") == ColumnOrder.parse("Name,Wins,HP").indexOf("Wins") + 1, "saved orders get the new column behind Wins");
         System.out.println("PASS: neighbor teams, chat speakers, notes, key reminder and winstreak");
+    }
+    /** A lobby of 40 costs Stain two requests; every answer reaches its own player. */
+    private static void stain(Path base) throws Exception {
+        Path root = Files.createTempDirectory(base, "stain-"); Properties p = new Properties();
+        p.setProperty("stainKey", "s-test"); p.setProperty("useVega", "false"); p.setProperty("useCaramel", "false"); DisplaySettings.write(root, p);
+        List<String> bodies = new ArrayList<>(); String[] mode = {"ok"}; long[] clock = {1000000};
+        StatsService.Transport transport = new StatsService.Transport() {
+            @Override public StatsService.Reply fetch(String url, String header, String key) { throw new AssertionError("unexpected GET " + url); }
+            @Override public StatsService.Reply post(String url, String header, String key, String json) {
+                check(url.equals("https://api.stainbot.workers.dev/v1/check") && header.equals("Authorization") && key.equals("Bearer s-test"), "address and key header");
+                bodies.add(json);
+                if (mode[0].equals("limit")) return new StatsService.Reply(429, "", "", "", "30");
+                StringBuilder results = new StringBuilder(); java.util.regex.Matcher id = java.util.regex.Pattern.compile("[0-9a-f-]{36}").matcher(json);
+                while (id.find()) results.append(results.length() == 0 ? "" : ",").append("{\"input\":\"").append(mode[0].equals("mixed") ? UUID.randomUUID() : id.group()).append("\",\"status\":\"")
+                    .append(id.group().endsWith("07") ? "listed\",\"entry\":{\"reason\":\"KillAura\",\"confidence\":\"confirmed\"}}" : "not_listed\",\"entry\":null}");
+                return new StatsService.Reply(200, "{\"results\":[" + results + "]}", "", "", "");
+            }
+        };
+        List<DisplaySettings.Category> column = List.of(DisplaySettings.Category.BLACKLIST); List<UUID> lobby = new ArrayList<>();
+        for (int i = 0; i < 40; i++) lobby.add(UUID.fromString(String.format("10000000-0000-4000-8000-0000000000%02d", i)));
+        try (StatsService service = new StatsService(root, transport, () -> clock[0], false)) {
+            service.applyDisplaySettings(new DisplaySettings(EnumSet.of(DisplaySettings.Category.BLACKLIST)));
+            for (int round = 0; round < 3; round++) {
+                for (UUID player : lobby) service.tableCells(player, column);
+                for (int i = 0; i < 40; i++) service.pump();
+                if (round == 0) {
+                    check(bodies.size() == 2, "40 players, 32 per request: " + bodies.size());
+                    mode[0] = "limit"; clock[0] += 301000;
+                } else if (round == 1) { mode[0] = "mixed"; clock[0] += 61000; check(plain(service.tableCells(lobby.get(7), column)[0]).equals("CHEAT S"), "a limit keeps the earlier tag"); }
+                for (int i = 0; round == 0 && i < 40; i++) check(plain(service.tableCells(lobby.get(i), column)[0]).equals(i == 7 ? "CHEAT S" : "–"), "answer of player " + i);
+            }
+            check(plain(service.tableCells(lobby.get(7), column)[0]).equals("S:?"), "answers for other players are refused");
+        }
     }
     private static String plain(String text) { return text.replaceAll("§.", ""); }
     private static void check(boolean condition, String message) { if (!condition) throw new AssertionError(message); }

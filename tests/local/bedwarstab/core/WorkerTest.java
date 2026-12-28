@@ -132,7 +132,7 @@ public class WorkerTest {
             service.toggleList(0); xadia.set(reply(503, "")); clock.addAndGet(301000); service.tableCells(FIRST, column); service.pump();
             check(service.tableCells(FIRST, column)[0].equals("§eX:HTTP503"), "an error is never shown as clean");
             check(DisplaySettings.read(root).getProperty("useUrchin").equals("false") && service.listLabel(0).contains("OFF"), "switch saved");
-            check(service.listLabel(1).contains("ON") && StatsService.listCount() == 5, "list labels");
+            check(service.listLabel(1).contains("ON") && StatsService.listCount() == 6, "list labels");
             xadia.set(reply(200, CLEAR)); clock.addAndGet(61000); service.tableCells(FIRST, column); service.pump();
             check(service.tableCells(FIRST, column)[0].equals("§8–"), "recovered list reports clean");
             check(calls.get("api.urchin.gg") == 1, "switched-off lists are not asked");
@@ -223,7 +223,7 @@ public class WorkerTest {
             String plain = lines.get(0).replaceAll("§.", "");
             check(plain.contains("Nick SomeNick → real player RealName") && plain.contains("0✫") && plain.contains("4.00 FKDR"), "/denick reports the nick, real name, stars and FKDR: " + plain);
             check(denicker.get() == 1 && trick.get() == 1, "both services are checked");
-            check(StatsService.credentialCount() == 6 && service.credentialLabel(4).contains("Denicker") && service.credentialLabel(5).contains("TrickAPI"), "both API keys appear in config labels");
+            check(StatsService.credentialCount() == 7 && service.credentialLabel(5).contains("Denicker") && service.credentialLabel(6).contains("TrickAPI"), "both API keys appear in config labels");
         }
     }
     /** Filtered TrickAPI search uses the documented Bedwars endpoints and the same per-key 6/minute pacing. */
@@ -282,7 +282,7 @@ public class WorkerTest {
                 lookup.start(StatsLookup.CHECK, "RealName", FIRST, "§b");
                 List<String> plain = finish(lookup, service).stream().map(s -> s.replaceAll("§.", "").replace("[StatsRadar] ", "")).toList();
                 List<String> wanted = new ArrayList<>(List.of("Check: RealName 4.00/[0✫]"));
-                for (int i = 2; i < c.length; i++) { if (i == c.length - 1) wanted.add("Not asked (off or no key): Watcher, Vega, Caramel"); wanted.add((String) c[i]); }
+                for (int i = 2; i < c.length; i++) { if (i == c.length - 1) wanted.add("Not asked (off or no key): Watcher, Stain, Vega, Caramel"); wanted.add((String) c[i]); }
                 check(plain.equals(wanted), "/check: " + plain);
             }
             lookup.start(StatsLookup.CHECK, "", null, "§f"); check(lookup.poll().equals(List.of(StatsLookup.usage("/check"))), "/check usage");
@@ -319,8 +319,8 @@ public class WorkerTest {
             service.tableCells(FIRST, column); service.pump();
             String cell = service.tableCells(FIRST, column)[0].replaceAll("§.", "");
             check(asked.size() == 5 && cell.equals("CHEAT W?V? SNIPER W?C?"), "five lists in one cell: " + cell + " " + asked);
-            check(StatsService.credentialCount() == 6 && service.credentialLabel(3).contains("Watcher") && service.listLabel(3).equals("Vega (V): §aON"), "public lists have a switch but no key field");
-            asked.clear(); service.toggleList(3); service.toggleList(4); clock.addAndGet(301000); service.tableCells(FIRST, column); service.pump();
+            check(StatsService.credentialCount() == 7 && service.credentialLabel(3).contains("Watcher") && service.credentialLabel(4).contains("Stain") && service.listLabel(4).equals("Vega (V): §aON"), "public lists have a switch but no key field");
+            asked.clear(); service.toggleList(4); service.toggleList(5); clock.addAndGet(301000); service.tableCells(FIRST, column); service.pump();
             check(asked.size() == 3 && !asked.contains("api.bordic.xyz") && !asked.contains("foo.aurevelle.men"), "public lists can be switched off: " + asked);
         }
     }

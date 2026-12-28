@@ -25,7 +25,7 @@ You only need the installer from Releases. The folders here contain source code,
 - Hypixel prestige colours for stars, from 0 to 10,000+.
 - An extra line with stars and FKDR above every player's nametag; the normal name stays unchanged.
 - Colour tiers for stat values; blacklist tags and HP on the far right.
-- **Five blacklists** in one column. Vega and Caramel work without a key; Urchin, Xadia and Watcher need your own. The letters behind a tag show who reported it, for example `CHEAT UX`; `?` marks unverified reports. Each list can be switched off.
+- **Six blacklists** in one column. Vega and Caramel work without a key; Urchin, Xadia, Watcher and Stain need your own. The letters behind a tag show who reported it, for example `CHEAT UX`; `?` marks unverified reports. Each list can be switched off.
 - **`/config`** in game with one page each for the Tab columns and their order, blacklists, API keys, lobby alerts and appearance. Set a **Menu key** there to open the settings with one key press.
 - Automatic **`/who`** when a Bedwars round starts, plus `[StatsRadar]` chat alerts for strong players (by default above 400 stars or FKDR 5), nicked players and players blacklisted for cheating.
 - **`/statsbw <player>`** shows any player's Bed Wars stats and blacklist tags in your chat.
@@ -73,6 +73,7 @@ Hypixel keys are used for stats requests to Hypixel. Every active blacklist is a
 | [Urchin](https://urchin.gg/) | U | Discord server linked on the website, `/dashboard` |
 | [Xadia](https://xadia.club/) | X | Discord server linked on the website, `/key generate` |
 | [Watcher](https://www.watchertag.com/) | W | Discord server linked on the website, `/dashboard` |
+| [Stain](https://api.stainbot.workers.dev/docs) | S | Discord server linked in its documentation, `/apikey create` |
 | [Vega](https://api.bordic.xyz/) | V | no key needed |
 | [Caramel](https://foo.aurevelle.men/docs) | C | no key needed |
 

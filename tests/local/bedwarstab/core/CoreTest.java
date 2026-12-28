@@ -98,7 +98,7 @@ public final class CoreTest {
         }
         for (Blacklists.Provider list : Blacklists.Provider.values()) {
             boolean listed = List.of("WATCHER", "VEGA").contains(list.name());
-            Blacklists.Result clear = Blacklists.parse(list, listed ? "{\"success\":true,\"blacklisted\":false}" : "{\"tags\":[]}");
+            Blacklists.Result clear = Blacklists.parse(list, listed ? "{\"success\":true,\"blacklisted\":false}" : list == Blacklists.Provider.STAIN ? "{\"status\":\"not_listed\",\"entry\":null}" : "{\"tags\":[]}");
             check(clear.error == null && clear.tags.isEmpty(), "explicitly unlisted: " + list);
             for (String malformed : new String[]{"{}", "{\"data\":{}}", "{\"blacklisted\":null}", "{\"blacklisted\":\"no\"}", "{\"tags\":null}", "{\"tags\":[7]}", "no"})
                 check("?".equals(Blacklists.parse(list, malformed).error), "unknown never unlisted: " + list + " " + malformed);
@@ -109,6 +109,9 @@ public final class CoreTest {
             {"CARAMEL", "{\"blacklisted\":true,\"tag_count\":1,\"tags\":[{\"id\":4767,\"type\":\"Sniper\",\"reason\":\"x\",\"verified\":false,\"verification\":\"Pending\"}]}", "{SNIPER=false}"},
             {"CARAMEL", "{\"tags\":[{\"type\":\"Blatant Cheating\",\"verified\":true}]}", "{CHEAT=true}"},
             {"CARAMEL", "{\"tags\":[{\"type\":\"Botting\",\"verified\":true}]}", "{BOT=true}"},
+            {"STAIN", "{\"status\":\"listed\",\"entry\":{\"reason\":\"KillAura\",\"confidence\":\"confirmed\"}}", "{CHEAT=true}"},
+            {"STAIN", "{\"status\":\"listed\",\"entry\":{\"reason\":\"Reach\",\"confidence\":\"suspected\"}}", "{CHEAT=false}"},
+            {"STAIN", "{\"status\":\"not_found\",\"entry\":null}", "{}"},
             {"VEGA", "{\"success\":true,\"blacklisted\":false,\"data\":{}}", "{}"},
             {"VEGA", "{\"success\":true,\"blacklisted\":true,\"data\":{\"icon\":\"C/R\",\"type\":\"Cheater/Risky\"}}", "{CHEAT=false}"},
             {"VEGA", "{\"success\":true,\"blacklisted\":true,\"data\":{\"type\":\"Cheater\"}}", "{CHEAT=true}"},
