@@ -33,7 +33,10 @@ You can also use commands:
 | `/config` | open the settings |
 | `/statsbw <player>` | show a player's Bed Wars stats and blacklist tags in your chat |
 | `/check <player>` | ask your blacklists whether a player is reported for cheating |
-| `/denick <nick>` | find the real player behind a nick and show their stars, FKDR and blacklist tags |
+| `/denick <nick>` | find a saved match for a nick and show the real player's stars, FKDR and blacklist tags |
+| `/denick <nick> final_kills <number>` | search recent nick records by an observed final-kill counter |
+| `/denick <nick> beds_broken <number>` | search recent nick records by an observed beds counter |
+| `/denick <nick> kill_messages <id>` | search by an observed Bed Wars kill-message cosmetic, e.g. `killmessages_dramatic` |
 | `/statsradar key <key>` | save your Hypixel API key |
 | `/statsradar urchin <key>` | save your Urchin key |
 | `/statsradar mode <overall\|solo\|doubles\|3s\|4s\|4v4>` | Bed Wars mode used for the stats |

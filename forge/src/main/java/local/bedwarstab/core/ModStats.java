@@ -39,6 +39,8 @@ public final class ModStats implements AutoCloseable {
     public String cheaterLine(UUID uuid, String coloredName) { return service.cheaterLine(uuid, coloredName); }
     /** "/statsbw NAME" or "/check NAME" (command: with the slash), see StatsLookup: start on the game thread, then print what {@link #lookupLines} returns. */
     public void startLookup(String command, String name, UUID online, String color) { lookups.start(command, name, online, color); }
+    public void startLookup(String command, String name, String raw, UUID online, String color) { lookups.start(command, name, raw, online, color); }
+    public static String lookupName(String rawCommand) { return StatsLookup.nameIn(rawCommand); }
     public List<String> lookupLines() { return lookups.poll(); }
     /** "pending", "npc", "nick_or_unavailable" or an error state. */
     public String alertState(UUID uuid) { return service.alertState(uuid); }

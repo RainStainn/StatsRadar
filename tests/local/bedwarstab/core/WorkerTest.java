@@ -99,6 +99,7 @@ public class WorkerTest {
         quotaPacing();
         allLists(root.getParent());
         denickApis(root.getParent());
+        trickEvidence(root.getParent());
         fullLobbyLoadsFast(root.getParent());
         System.out.println("PASS: " + checks + " worker lifecycle, cache and provider recovery checks (fake transport; no network)");
     }
@@ -150,6 +151,9 @@ public class WorkerTest {
         for (String wrong : new String[]{"/statsbw", "/statsbw two names", "/statsbw ../x", "/statsbw seventeen_letters"}) check(StatsLookup.nameIn(wrong).isEmpty(), "usage: " + wrong);
         check(StatsLookup.nameIn("/Check Notch").equals("Notch") && StatsLookup.commandIn(" /CHECK x").equals("/check") && StatsLookup.nameIn("/check").isEmpty(), "/check with a name");
         check(StatsLookup.nameIn("/denick SomeNick").equals("SomeNick") && StatsLookup.commandIn("/DENICK SomeNick").equals("/denick"), "/denick with a name");
+        check(StatsLookup.nameIn("/denick SomeNick final_kills 12500").equals("SomeNick")
+            && StatsLookup.nameIn("/denick SomeNick kill_messages killmessages_dramatic").equals("SomeNick"), "filtered denick command");
+        check(StatsLookup.nameIn("/denick SomeNick unknown value").isEmpty(), "unknown denick filters are rejected locally");
         for (String other : new String[]{"/checkx Notch", "check Notch", "/statsbwx Notch", "hi /statsbw Notch", "", "/stats Notch"}) check(StatsLookup.nameIn(other) == null, "ordinary chat untouched: " + other);
         Path root = Files.createTempDirectory(base, "lookup-");
         Properties p = new Properties(); p.setProperty("hypixelKey", "h-key"); p.setProperty("urchinKey", "u-key"); p.setProperty("xadiaKey", "x-key");
@@ -220,6 +224,41 @@ public class WorkerTest {
             check(plain.contains("Nick SomeNick → real player RealName") && plain.contains("0✫") && plain.contains("4.00 FKDR"), "/denick reports the nick, real name, stars and FKDR: " + plain);
             check(denicker.get() == 1 && trick.get() == 1, "both services are checked");
             check(StatsService.credentialCount() == 6 && service.credentialLabel(4).contains("Denicker") && service.credentialLabel(5).contains("TrickAPI"), "both API keys appear in config labels");
+        }
+    }
+    /** Filtered TrickAPI search uses the documented Bedwars endpoints and the same per-key 6/minute pacing. */
+    static void trickEvidence(Path base) throws Exception {
+        Path root = Files.createTempDirectory(base, "trick-evidence-");
+        Properties p = new Properties(); p.setProperty("hypixelKey", "hypixel-test-key"); p.setProperty("trickApiKey", "trick-test-key");
+        p.setProperty("useVega", "false"); p.setProperty("useCaramel", "false"); DisplaySettings.write(root, p);
+        AtomicLong clock = new AtomicLong(1000000); List<String> calls = new ArrayList<String>(); List<Long> times = new ArrayList<Long>();
+        String compact = FIRST.toString().replace("-", "");
+        StatsService.Transport transport = (url, header, key) -> {
+            if (url.startsWith("https://trickapi.duckdns.org/")) {
+                check(header.equals("API-Key"), "TrickAPI uses its documented key header");
+                check(key.equals("trick-test-key"), "all TrickAPI endpoints use the local key header");
+                calls.add(url); times.add(clock.get()); clock.addAndGet(10000);
+                if (url.equals("https://trickapi.duckdns.org/api/bw-denick?time_range=60&recently_online=true&final_kills=12500"))
+                    return reply(200, "{\"matches\":1,\"players\":[{\"player_name\":\"SomeNick\",\"uuid\":\"" + compact + "\",\"finals\":12500,\"beds\":800}]}");
+                if (url.equals("https://trickapi.duckdns.org/api/player-data?search=" + compact))
+                    return reply(200, "{\"success\":true,\"count\":1,\"data\":[{\"uuid\":\"" + compact + "\",\"name\":\"RealName\"}]}");
+                if (url.equals("https://trickapi.duckdns.org/api/bw-stats/" + compact))
+                    return reply(200, "{\"records_count\":1,\"data\":[{\"stats\":{\"overall\":{\"final_kills\":5432,\"final_deaths\":123}}}]}");
+                if (url.equals("https://trickapi.duckdns.org/api/bw-cosmetics/" + compact))
+                    return reply(200, "{\"records_count\":1,\"data\":[{\"active\":{\"killmessages\":\"killmessages_dramatic\"}}]}");
+            }
+            if (url.startsWith("https://api.hypixel.net/v2/player?uuid=")) return reply(200, PLAYER);
+            throw new AssertionError("Unexpected evidence lookup request: " + url);
+        };
+        try (StatsService service = new StatsService(root, transport, clock::get, false)) {
+            StatsLookup lookup = new StatsLookup(service);
+            lookup.start(StatsLookup.DENICK, "SomeNick", "/denick SomeNick final_kills 12500", null, "§f");
+            String plain = finish(lookup, service).get(0).replaceAll("§.", "");
+            check(plain.contains("Nick SomeNick → real player RealName") && plain.contains("4.00 FKDR")
+                && plain.contains("Finals: 5432") && plain.contains("Kill message: killmessages_dramatic"), "filtered denick prints name, stats and cosmetic details: " + plain);
+            check(calls.size() == 4 && calls.get(0).contains("bw-denick") && calls.get(1).contains("player-data")
+                && calls.get(2).contains("bw-stats") && calls.get(3).contains("bw-cosmetics"), "the filtered flow asks the four supported TrickAPI endpoints");
+            for (int i = 1; i < times.size(); i++) check(times.get(i) - times.get(i - 1) >= 10000, "TrickAPI calls respect the 6/minute spacing");
         }
     }
     /** /check: one line per blacklist and a result that never claims more than the lists say. */

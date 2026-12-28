@@ -158,11 +158,96 @@ public final class StatsService implements AutoCloseable {
         String dKey = denickerKey, tKey = trickApiKey;
         Reply d = dKey.isEmpty() ? new Reply(-1, "", "", "", "") : pacedFetch(denickerPace, true,
             "https://denicker.dpdns.org/nick?nick=" + encode(nick) + "&sources=any", "x-api-key", dKey);
-        Reply t = tKey.isEmpty() ? new Reply(-1, "", "", "", "") : pacedFetch(trickPace, false,
-            "https://trickapi.duckdns.org/api/findnickVIP?search=" + encode(nick) + "&limit=1", "API-Key", tKey);
+        Reply t = tKey.isEmpty() ? new Reply(-1, "", "", "", "") : trickFetch(
+            "https://trickapi.duckdns.org/api/findnickVIP?search=" + encode(nick) + "&limit=1");
         NickMatch match = parseNick(d, true, nick);
         if (match == null) match = parseNick(t, false, nick);
         return new NickReply(match, d.code, t.code);
+    }
+    /** Filtered search using an observed stat or cosmetic, like the data collection in Sunflower's Denick plugin. */
+    NickReply denickByEvidence(String nick, String filter, String value) {
+        if (trickApiKey.isEmpty()) return new NickReply(null, -1, -1);
+        Reply reply = trickFetch("https://trickapi.duckdns.org/api/bw-denick?time_range=60&recently_online=true&"
+            + encode(filter) + "=" + encode(value));
+        if (reply.code != 200) return new NickReply(null, -1, reply.code);
+        try {
+            JsonObject root = JsonParser.parseString(reply.body).getAsJsonObject();
+            JsonArray players = root.getAsJsonArray("players");
+            if (players == null) return new NickReply(null, -1, 200);
+            for (JsonElement element : players) {
+                JsonObject row = element.getAsJsonObject();
+                String shown = string(row, "player_name"), id = string(row, "uuid");
+                if (!shown.equalsIgnoreCase(nick)) continue;
+                UUID uuid = parseUuid(id);
+                if (uuid == null) return new NickReply(new NickMatch(shown, "", null, null, null, ""), -1, 200);
+                String realName = playerDataName(uuid);
+                Long finals = null;
+                String killMessage = "";
+                JsonObject stats = bwOverall(uuid);
+                if (stats != null) finals = optionalNumber(stats, "final_kills");
+                JsonObject cosmetics = bwActiveCosmetics(uuid);
+                if (cosmetics != null) {
+                    killMessage = string(cosmetics, "killmessages");
+                    if (killMessage.isEmpty()) killMessage = string(cosmetics, "kill_messages");
+                }
+                return new NickReply(new NickMatch(shown, realName, uuid, finals, stats == null ? null : optionalNumber(stats, "final_deaths"), killMessage), -1, 200);
+            }
+            return new NickReply(null, -1, 200);
+        } catch (RuntimeException ignored) { return new NickReply(null, -1, 200); }
+    }
+    private Reply trickFetch(String address) {
+        String key = trickApiKey;
+        return key.isEmpty() ? new Reply(-1, "", "", "", "") : pacedFetch(trickPace, false, address, "API-Key", key);
+    }
+    private String playerDataName(UUID uuid) {
+        Reply reply = trickFetch("https://trickapi.duckdns.org/api/player-data?search=" + uuid.toString().replace("-", ""));
+        if (reply.code != 200) return "";
+        try {
+            JsonObject root = JsonParser.parseString(reply.body).getAsJsonObject();
+            JsonArray rows = root.getAsJsonArray("data");
+            if (rows != null) for (JsonElement element : rows) {
+                JsonObject row = element.getAsJsonObject();
+                String name = string(row, "name");
+                if (uuid.equals(parseUuid(string(row, "uuid"))) && name.matches("[A-Za-z0-9_]{1,16}")) return name;
+            }
+        } catch (RuntimeException ignored) { }
+        return "";
+    }
+    private JsonObject bwOverall(UUID uuid) {
+        Reply reply = trickFetch("https://trickapi.duckdns.org/api/bw-stats/" + uuid.toString().replace("-", ""));
+        if (reply.code != 200) return null;
+        try {
+            JsonObject root = JsonParser.parseString(reply.body).getAsJsonObject();
+            JsonArray rows = root.getAsJsonArray("data");
+            if (rows == null || rows.size() == 0) return null;
+            JsonObject stats = rows.get(0).getAsJsonObject().getAsJsonObject("stats");
+            return stats == null ? null : stats.getAsJsonObject("overall");
+        } catch (RuntimeException ignored) { return null; }
+    }
+    private JsonObject bwActiveCosmetics(UUID uuid) {
+        Reply reply = trickFetch("https://trickapi.duckdns.org/api/bw-cosmetics/" + uuid.toString().replace("-", ""));
+        if (reply.code != 200) return null;
+        try {
+            JsonObject root = JsonParser.parseString(reply.body).getAsJsonObject();
+            JsonArray rows = root.getAsJsonArray("data");
+            return rows == null || rows.size() == 0 ? null : rows.get(0).getAsJsonObject().getAsJsonObject("active");
+        } catch (RuntimeException ignored) { return null; }
+    }
+    private static UUID parseUuid(String id) {
+        if (id == null) return null;
+        String compact = id.replace("-", "");
+        if (!compact.matches("[0-9a-fA-F]{32}")) return null;
+        try { return UUID.fromString(compact.replaceFirst("(.{8})(.{4})(.{4})(.{4})(.{12})", "$1-$2-$3-$4-$5")); }
+        catch (IllegalArgumentException ignored) { return null; }
+    }
+    private static String string(JsonObject object, String key) {
+        JsonElement value = object.get(key);
+        return value == null || !value.isJsonPrimitive() || value.getAsJsonPrimitive().isJsonNull() ? "" : value.getAsString();
+    }
+    private static Long optionalNumber(JsonObject object, String key) {
+        JsonElement value = object.get(key);
+        try { return value == null || !value.isJsonPrimitive() ? null : value.getAsLong(); }
+        catch (RuntimeException ignored) { return null; }
     }
     private Reply pacedFetch(Object gate, boolean first, String address, String header, String key) {
         synchronized (gate) {
@@ -209,14 +294,19 @@ public final class StatsService implements AutoCloseable {
                 String shown = row.get("nick").getAsString();
                 String real = row.get(denicker ? "username" : "realIGN").getAsString();
                 String id = row.get("uuid").getAsString().replace("-", "");
-                if (!shown.equalsIgnoreCase(nick) || !real.matches("[A-Za-z0-9_]{1,16}") || !id.matches("[0-9a-fA-F]{32}")) continue;
-                UUID uuid = UUID.fromString(id.replaceFirst("(.{8})(.{4})(.{4})(.{4})(.{12})", "$1-$2-$3-$4-$5"));
-                if (uuid.version() == 4) return new NickMatch(shown, real, uuid);
+                if (!shown.equalsIgnoreCase(nick) || !real.matches("[A-Za-z0-9_]{1,16}")) continue;
+                UUID uuid = parseUuid(id);
+                if (uuid == null || uuid.version() == 4) return new NickMatch(shown, real, uuid, null, null, "");
             }
         } catch (RuntimeException ignored) { }
         return null;
     }
-    static final class NickMatch { final String nick, name; final UUID uuid; NickMatch(String nick, String name, UUID uuid) { this.nick = nick; this.name = name; this.uuid = uuid; } }
+    static final class NickMatch {
+        final String nick, name, killMessage; final UUID uuid; final Long finals, finalDeaths;
+        NickMatch(String nick, String name, UUID uuid, Long finals, Long finalDeaths, String killMessage) {
+            this.nick = nick; this.name = name; this.uuid = uuid; this.finals = finals; this.finalDeaths = finalDeaths; this.killMessage = killMessage;
+        }
+    }
     static final class NickReply { final NickMatch match; final int denickerCode, trickCode; NickReply(NickMatch match, int denickerCode, int trickCode) { this.match = match; this.denickerCode = denickerCode; this.trickCode = trickCode; } }
     /**
      * Chat line for a player at least one blacklist reports for cheating, with stats and all tags. Null while that is
@@ -266,6 +356,9 @@ public final class StatsService implements AutoCloseable {
     }
     /** One-line result for /denick: the typed lobby nick remains visible beside the real account's stats. */
     List<String> denickLines(String nick, String realName, UUID uuid, boolean late) {
+        return denickLines(nick, realName, uuid, null, late);
+    }
+    List<String> denickLines(String nick, String realName, UUID uuid, NickMatch details, boolean late) {
         synchronized (cache) {
             Entry entry = cache.get(uuid);
             String state = alertState(uuid);
@@ -276,6 +369,8 @@ public final class StatsService implements AutoCloseable {
                 line.append(" §8│ ").append(entry.stats.fields.get(Category.STARS))
                     .append(" §8│ ").append(entry.stats.fields.get(Category.FKDR));
             } else line.append(" §8│ §eBed Wars stats unavailable");
+            if (details != null && details.finals != null) line.append(" §8│ §7Finals: §f").append(details.finals);
+            if (details != null && !details.killMessage.isEmpty()) line.append(" §8│ §7Kill message: §f").append(details.killMessage);
             line.append(" §8│ §7Blacklist: ").append(lookupTags(entry));
             return Collections.singletonList(line.toString());
         }
@@ -814,7 +909,7 @@ public final class StatsService implements AutoCloseable {
             }
             conn.setConnectTimeout(5000); conn.setReadTimeout(5000); conn.setInstanceFollowRedirects(false);
             if (!header.isEmpty()) conn.setRequestProperty(header, key);
-            conn.setRequestProperty("User-Agent", "StatsRadar/1.0.1");
+            conn.setRequestProperty("User-Agent", "StatsRadar/1.0.2");
             conn.setRequestProperty("Accept", "application/json");
             int code = conn.getResponseCode();
             String body = "";

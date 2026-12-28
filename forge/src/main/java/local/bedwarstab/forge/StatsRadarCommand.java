@@ -57,7 +57,7 @@ final class StatsRadarCommand extends CommandBase {
         say(sender, "§f/config §7– open the settings");
         say(sender, "§f/statsbw <player> §7– Bed Wars stats and blacklist tags in the chat");
         say(sender, "§f/check <player> §7– ask your blacklists about a player");
-        say(sender, "§f/denick <nick> §7– find the real player behind a nick");
+        say(sender, "§f/denick <nick> [filter value] §7– find a nick by saved records, stats or cosmetics");
         say(sender, "§f/statsradar key <Hypixel key> §7– save your API key");
         say(sender, "§f/statsradar urchin <Urchin key> §7– save your Urchin key");
         say(sender, "§f/statsradar mode <overall|solo|doubles|3s|4s|4v4>");

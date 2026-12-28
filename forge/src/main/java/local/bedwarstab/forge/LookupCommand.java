@@ -15,10 +15,14 @@ final class LookupCommand extends CommandBase {
     LookupCommand(String name, MatchWatcher watcher) { this.name = name; this.watcher = watcher; }
 
     @Override public String getCommandName() { return name; }
-    @Override public String getCommandUsage(ICommandSender sender) { return "/" + name + " <player name>"; }
+    @Override public String getCommandUsage(ICommandSender sender) { return name.equals("denick") ? "/denick <nick> [filter value]" : "/" + name + " <player name>"; }
     @Override public boolean canCommandSenderUseCommand(ICommandSender sender) { return true; }
     /** A missing or impossible name is answered with the usage line. */
-    @Override public void processCommand(ICommandSender sender, String[] args) { watcher.lookup("/" + name, args.length == 1 ? args[0] : ""); }
+    @Override public void processCommand(ICommandSender sender, String[] args) {
+        String input = name.equals("denick") && (args.length == 1 || args.length == 3) ? String.join(" ", args)
+            : args.length == 1 ? args[0] : "";
+        watcher.lookup("/" + name, input);
+    }
 
     /** Tab completes the names of the players in the lobby. */
     @Override public List<String> addTabCompletionOptions(ICommandSender sender, String[] args, BlockPos pos) {
