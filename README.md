@@ -30,6 +30,7 @@ You only need the installer from Releases. The folders here contain source code,
 - Automatic **`/who`** when a Bedwars round starts, plus `[StatsRadar]` chat alerts for strong players (by default above 400 stars or FKDR 5), nicked players and players blacklisted for cheating.
 - **`/statsbw <player>`** shows any player's Bed Wars stats and blacklist tags in your chat.
 - **`/check <player>`** asks your blacklists whether a player is reported for cheating. It cannot detect cheats by itself.
+- **`/denick <nick>`** searches Denicker and TrickAPI for the player behind a nick; the Windows app also looks up nicks in the Tab list. Off until you enter a key for one of them under `/config` → **API keys**. Identifying nicked players is against Hypixel's API policy. Use it at your own risk.
 - **Neighbor teams:** when a round starts, the stats of the two teams next to yours appear in your chat.
 - **Stats in chat:** stars and FKDR in front of messages from players in your lobby. Only you see them. Both can be switched off in `/config` → **Lobby alerts**.
 - **`/srnote <player> <note>`** saves your own note about a player, only on your PC. It appears in your chat when you meet them again; `-` as the note removes it.
@@ -64,7 +65,7 @@ Badlion blocks connecting to a game that is already running, and StatsRadar does
 
 Settings are stored in `%LOCALAPPDATA%\BedwarsTab\settings.properties`, the in-game part in `%LOCALAPPDATA%\BedwarsTab\app`. Keys are masked in the input fields but stored as plain text in the local settings file. Do not upload or share this file or your logs.
 
-Hypixel keys are used for stats requests to Hypixel. Every active blacklist is asked for the tags of the players in your game, so it receives their Minecraft UUIDs and, like any web service, sees your IP address. Vega and Caramel are active from the start because they need no key; turn them off in `/config` → **Blacklists** if you do not want that. A tag is a provider's marking and not proof of cheating on its own.
+Hypixel keys are used for stats requests to Hypixel. Every active blacklist is asked for the tags of the players in your game, so it receives their Minecraft UUIDs and, like any web service, sees your IP address. Vega and Caramel are active from the start because they need no key; turn them off in `/config` → **Blacklists** if you do not want that. If you enter a Denicker or TrickAPI key, the nicks you look up and the nicks in your Tab list are sent to that service. A tag is a provider's marking and not proof of cheating on its own.
 
 | Blacklist | Letter | How to get a key |
 |---|---|---|

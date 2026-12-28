@@ -123,8 +123,11 @@ final class MatchWatcher {
         }
     }
 
-    /** "/statsbw NAME", "/check NAME" or "/srnote NAME NOTE"; the answer is printed by a later tick. */
-    void lookup(String command, String name, String note) {
+    /** Local stats, blacklist and filtered denick command; the answer is printed by a later tick. */
+    void lookup(String command, String input) {
+        String raw = command + " " + input;
+        String name = ModStats.lookupName(raw);
+        if (name == null) name = "";
         UUID online = null; String color = "§f", shown = name;
         if (mc.getNetHandler() != null) for (NetworkPlayerInfo info : mc.getNetHandler().getPlayerInfoMap()) {
             UUID uuid = info.getGameProfile().getId();
@@ -132,7 +135,7 @@ final class MatchWatcher {
             if (uuid == null || uuid.version() == 2 || !name.equalsIgnoreCase(found)) continue;
             online = uuid; shown = found; color = teamColor(info); break;
         }
-        stats.startLookup(command, shown, online, color, note);
+        stats.startLookup(command, shown, raw, online, color);
         nextCheck = 0;
     }
 

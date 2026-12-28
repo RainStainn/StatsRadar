@@ -142,6 +142,7 @@
             <li>Install <a href="https://files.minecraftforge.net/net/minecraftforge/forge/index_1.8.9.html">Forge 1.8.9</a>, or create a Forge 1.8.9 instance in a launcher such as the Modrinth App.</li>
             <li>Download <code>StatsRadar-Forge-….jar</code> and put it into the <code>mods</code> folder. Remove an older StatsRadar jar.</li>
             <li>Start the game, type <code>/config</code>, open <em>API keys …</em>, click the Hypixel field and paste your key.</li>
+            <li>To use <code>/denick</code> or identify nicks in the Tab list (Windows app only), enter your Denicker and TrickAPI keys on the same page.</li>
             <li>Join Bed Wars on Hypixel and hold <kbd>Tab</kbd>.</li>
           </ol>
           <p class="note">Using the Windows app as well? The mod reads the same settings, so you don't have to enter your keys twice.</p>
@@ -159,6 +160,8 @@
           <tr><td><code>/srnote &lt;player&gt; &lt;note&gt;</code></td><td>Save your own note about a player, only on your PC. It appears when you meet them again; <code>-</code> as the note removes it.</td></tr>
           <tr><td><em>Neighbor teams</em></td><td>When a round starts, the stats of the two teams next to yours appear in your chat.</td></tr>
           <tr><td><em>Stats in chat</em></td><td>Stars and FKDR in front of messages from players in your lobby, visible only to you. Switch both off in <code>/config</code> → <em>Lobby alerts</em>.</td></tr>
+          <tr><td><code>/denick &lt;nick&gt;</code></td><td>Search saved Denicker and TrickAPI records for the real player behind a nick.</td></tr>
+          <tr><td><code>/denick &lt;nick&gt; final_kills &lt;number&gt;</code></td><td>Search recent TrickAPI records using an observed final-kill counter. <code>beds_broken</code> and cosmetic filters such as <code>kill_messages</code> work too.</td></tr>
           <tr><td><em>Menu key</em></td><td>Click <em>Menu key</em> in <code>/config</code> and press a key. That key then opens and closes the settings while you play. Backspace removes it.</td></tr>
           <tr><td><code>/statsradar key &lt;key&gt;</code></td><td>Save your Hypixel API key (Forge mod).</td></tr>
           <tr><td><code>/statsradar urchin &lt;key&gt;</code></td><td>Save your Urchin key (Forge mod).</td></tr>
@@ -172,11 +175,11 @@
     <section id="privacy" class="section two">
       <div>
         <h2>Privacy</h2>
-        <p>Your keys stay on your PC and are never shown again in game. StatsRadar asks the Hypixel API and the blacklists you set up for the players in your game and those you look up. For <code>/statsbw</code>, <code>/check</code> and <code>/srnote</code>, the name of a player who is not in your lobby is sent to Mojang to find their account. Your notes stay on your PC. Nothing else is sent anywhere.</p>
+        <p>Your keys stay on your PC and are never shown again in game. StatsRadar sends player UUIDs to the Hypixel API and the blacklists you enable. For <code>/statsbw</code>, <code>/check</code> and <code>/srnote</code>, a name not in your lobby is sent to Mojang to find its UUID. For <code>/denick</code>, and to identify nicked players in the Tab list (Windows app only), the nick is sent to each of Denicker and TrickAPI for which you entered a key. The resolved player's UUID is then used for stats and blacklist requests. Your notes stay on your PC.</p>
       </div>
       <div>
         <h2>Hypixel rules</h2>
-        <p>Hypixel treats stats overlays and automatic <code>/who</code> as use at your own risk. StatsRadar only shows public stats and does not change gameplay. The only thing it sends to the server is <code>/who</code>. It is only active on Hypixel and on extra addresses you allow yourself.</p>
+        <p>Identifying nicked players is against Hypixel's API policy. <code>/denick</code> and the nick lookup in the Tab list stay off until you enter a Denicker or TrickAPI key; use them at your own risk. Hypixel treats stats overlays and automatic <code>/who</code> as use at your own risk. StatsRadar only shows public stats and does not change gameplay. The only thing it sends to the server is <code>/who</code>. It is only active on Hypixel and on extra addresses you allow yourself.</p>
       </div>
     </section>
 

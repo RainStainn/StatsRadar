@@ -244,7 +244,7 @@ final class AutoWho implements AutoCloseable {
             if (!found.equalsIgnoreCase(name) || uuid == null || uuid.version() == 2) continue;
             online = uuid; shown = found; color = teamColor(info); break;
         }
-        lookups.start(StatsLookup.commandIn(typed), shown, online, color, StatsLookup.noteIn(typed));
+        lookups.start(StatsLookup.commandIn(typed), shown, typed, online, color);
         nextCheck = 0;
     }
     /** Shows a local message in the chat window; nothing is sent to the server. */

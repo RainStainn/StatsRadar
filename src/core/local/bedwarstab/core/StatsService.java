@@ -19,11 +19,16 @@ public final class StatsService implements AutoCloseable {
     private static final long[] BED_COLORS = {250, 500, 1250, 2500, 3750, 7500, 12500, 25000, 50000};
     private static final String[] TIER_COLORS = {"§f", "§a", "§2", "§e", "§6", "§c", "§4", "§d", "§5"};
     private volatile String hypixelKey;
+    private volatile String denickerKey, trickApiKey;
     private volatile String mode;
     private final Path settingsRoot;
     private volatile DisplaySettings display;
     private final ScheduledExecutorService worker;
     private final ThreadPoolExecutor hypixelRequests;
+    private final ThreadPoolExecutor nickRequests;
+    private final Map<String, NickTabEntry> nickTabCache = new HashMap<String, NickTabEntry>();
+    private final Object denickerPace = new Object(), trickPace = new Object();
+    private long nextDenickerRequest, nextTrickRequest;
     private final ListState[] lists = new ListState[Blacklists.Provider.values().length];
     private final boolean scheduled;
     private final LinkedHashMap<UUID, Entry> cache = new LinkedHashMap<>(64, .75f, true);
@@ -79,6 +84,8 @@ public final class StatsService implements AutoCloseable {
         this.transport = transport == null ? this::fetch : transport;
         Properties p = DisplaySettings.read(root);
         hypixelKey = p.getProperty("hypixelKey", "").trim();
+        denickerKey = p.getProperty("denickerKey", "").trim();
+        trickApiKey = p.getProperty("trickApiKey", "").trim();
         mode = validMode(p.getProperty("mode", "overall"));
         applyAlertThresholds(p);
         display = DisplaySettings.from(p);
@@ -93,6 +100,8 @@ public final class StatsService implements AutoCloseable {
         // Separate workers per provider: a request waiting for a blacklist's slower pace never holds up Hypixel stats.
         hypixelRequests = new ThreadPoolExecutor(4, 4, 0, TimeUnit.MILLISECONDS,
             new ArrayBlockingQueue<>(32), r -> { Thread thread = new Thread(r, "BedwarsTab-Hypixel"); thread.setDaemon(true); return thread; });
+        nickRequests = new ThreadPoolExecutor(4, 4, 0, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(32), r -> { Thread thread = new Thread(r, "StatsRadar-Denick"); thread.setDaemon(true); return thread; });
         if (schedule) worker.scheduleWithFixedDelay(this::dispatch, 100, 100, TimeUnit.MILLISECONDS);
     }
     static String validMode(String value) {
@@ -144,6 +153,160 @@ public final class StatsService implements AutoCloseable {
     long now() { return clock.getAsLong(); }
     /** Name to UUID, for players who are not in the Tab list. Mojang's public service; no key is sent. */
     Reply profile(String name) { return transport.fetch("https://api.mojang.com/users/profiles/minecraft/" + name, "", ""); }
+    /** Query both documented nick databases. The keys are read from local settings and never included in URLs. */
+    NickReply denick(String nick) {
+        String dKey = denickerKey, tKey = trickApiKey;
+        Reply d = dKey.isEmpty() ? new Reply(-1, "", "", "", "") : pacedFetch(denickerPace, true,
+            "https://denicker.dpdns.org/nick?nick=" + encode(nick) + "&sources=any", "x-api-key", dKey);
+        Reply t = tKey.isEmpty() ? new Reply(-1, "", "", "", "") : trickFetch(
+            "https://trickapi.duckdns.org/api/findnickVIP?search=" + encode(nick) + "&limit=1");
+        NickMatch match = parseNick(d, true, nick);
+        if (match == null) match = parseNick(t, false, nick);
+        return new NickReply(match, d.code, t.code);
+    }
+    /** Filtered search using an observed stat or cosmetic, like the data collection in Sunflower's Denick plugin. */
+    NickReply denickByEvidence(String nick, String filter, String value) {
+        if (trickApiKey.isEmpty()) return new NickReply(null, -1, -1);
+        Reply reply = trickFetch("https://trickapi.duckdns.org/api/bw-denick?time_range=60&recently_online=true&"
+            + encode(filter) + "=" + encode(value));
+        if (reply.code != 200) return new NickReply(null, -1, reply.code);
+        try {
+            JsonObject root = JsonParser.parseString(reply.body).getAsJsonObject();
+            JsonArray players = root.getAsJsonArray("players");
+            if (players == null) return new NickReply(null, -1, 200);
+            for (JsonElement element : players) {
+                JsonObject row = element.getAsJsonObject();
+                String shown = string(row, "player_name"), id = string(row, "uuid");
+                if (!shown.equalsIgnoreCase(nick)) continue;
+                UUID uuid = parseUuid(id);
+                if (uuid == null) return new NickReply(new NickMatch(shown, "", null, null, null, ""), -1, 200);
+                String realName = playerDataName(uuid);
+                Long finals = null;
+                String killMessage = "";
+                JsonObject stats = bwOverall(uuid);
+                if (stats != null) finals = optionalNumber(stats, "final_kills");
+                JsonObject cosmetics = bwActiveCosmetics(uuid);
+                if (cosmetics != null) {
+                    killMessage = string(cosmetics, "killmessages");
+                    if (killMessage.isEmpty()) killMessage = string(cosmetics, "kill_messages");
+                }
+                return new NickReply(new NickMatch(shown, realName, uuid, finals, stats == null ? null : optionalNumber(stats, "final_deaths"), killMessage), -1, 200);
+            }
+            return new NickReply(null, -1, 200);
+        } catch (RuntimeException ignored) { return new NickReply(null, -1, 200); }
+    }
+    private Reply trickFetch(String address) {
+        String key = trickApiKey;
+        return key.isEmpty() ? new Reply(-1, "", "", "", "") : pacedFetch(trickPace, false, address, "API-Key", key);
+    }
+    private String playerDataName(UUID uuid) {
+        Reply reply = trickFetch("https://trickapi.duckdns.org/api/player-data?search=" + uuid.toString().replace("-", ""));
+        if (reply.code != 200) return "";
+        try {
+            JsonObject root = JsonParser.parseString(reply.body).getAsJsonObject();
+            JsonArray rows = root.getAsJsonArray("data");
+            if (rows != null) for (JsonElement element : rows) {
+                JsonObject row = element.getAsJsonObject();
+                String name = string(row, "name");
+                if (uuid.equals(parseUuid(string(row, "uuid"))) && name.matches("[A-Za-z0-9_]{1,16}")) return name;
+            }
+        } catch (RuntimeException ignored) { }
+        return "";
+    }
+    private JsonObject bwOverall(UUID uuid) {
+        Reply reply = trickFetch("https://trickapi.duckdns.org/api/bw-stats/" + uuid.toString().replace("-", ""));
+        if (reply.code != 200) return null;
+        try {
+            JsonObject root = JsonParser.parseString(reply.body).getAsJsonObject();
+            JsonArray rows = root.getAsJsonArray("data");
+            if (rows == null || rows.size() == 0) return null;
+            JsonObject stats = rows.get(0).getAsJsonObject().getAsJsonObject("stats");
+            return stats == null ? null : stats.getAsJsonObject("overall");
+        } catch (RuntimeException ignored) { return null; }
+    }
+    private JsonObject bwActiveCosmetics(UUID uuid) {
+        Reply reply = trickFetch("https://trickapi.duckdns.org/api/bw-cosmetics/" + uuid.toString().replace("-", ""));
+        if (reply.code != 200) return null;
+        try {
+            JsonObject root = JsonParser.parseString(reply.body).getAsJsonObject();
+            JsonArray rows = root.getAsJsonArray("data");
+            return rows == null || rows.size() == 0 ? null : rows.get(0).getAsJsonObject().getAsJsonObject("active");
+        } catch (RuntimeException ignored) { return null; }
+    }
+    private static UUID parseUuid(String id) {
+        if (id == null) return null;
+        String compact = id.replace("-", "");
+        if (!compact.matches("[0-9a-fA-F]{32}")) return null;
+        try { return UUID.fromString(compact.replaceFirst("(.{8})(.{4})(.{4})(.{4})(.{12})", "$1-$2-$3-$4-$5")); }
+        catch (IllegalArgumentException ignored) { return null; }
+    }
+    private static String string(JsonObject object, String key) {
+        JsonElement value = object.get(key);
+        return value == null || !value.isJsonPrimitive() || value.getAsJsonPrimitive().isJsonNull() ? "" : value.getAsString();
+    }
+    private static Long optionalNumber(JsonObject object, String key) {
+        JsonElement value = object.get(key);
+        try { return value == null || !value.isJsonPrimitive() ? null : value.getAsLong(); }
+        catch (RuntimeException ignored) { return null; }
+    }
+    private Reply pacedFetch(Object gate, boolean first, String address, String header, String key) {
+        synchronized (gate) {
+            // Checked again after waiting: several nicks may wait at once and must not leave together.
+            for (long wait; !closed && (wait = (first ? nextDenickerRequest : nextTrickRequest) - clock.getAsLong()) > 0; ) try { gate.wait(wait); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return new Reply(0, "", "", "", ""); }
+            if (closed) return new Reply(0, "", "", "", "");
+            if (first) nextDenickerRequest = clock.getAsLong() + 10000; else nextTrickRequest = clock.getAsLong() + 10000;
+        }
+        return transport.fetch(address, header, key);
+    }
+    /** Maps an in-game nick asynchronously; the render thread only reads this small cache. */
+    UUID nickUuid(String nick) {
+        if (nick == null || !nick.matches("[A-Za-z0-9_]{1,16}")) return null;
+        String key = nick.toLowerCase(Locale.ROOT); long now = clock.getAsLong();
+        synchronized (nickTabCache) {
+            NickTabEntry entry = nickTabCache.get(key);
+            if (entry != null && (entry.match != null || now < entry.retryAt)) return entry.match == null ? null : entry.match.uuid;
+            if (entry == null && nickTabCache.size() >= 512) return null;
+            if (entry == null) { entry = new NickTabEntry(); nickTabCache.put(key, entry); }
+            entry.retryAt = Long.MAX_VALUE;
+            final NickTabEntry target = entry;
+            try { nickRequests.execute(() -> {
+                NickReply result = denick(nick);
+                synchronized (nickTabCache) {
+                    if (closed) return;
+                    target.match = result.match;
+                    target.retryAt = result.match == null ? clock.getAsLong() + 120000 : Long.MAX_VALUE;
+                }
+            }); } catch (RejectedExecutionException e) { entry.retryAt = now + 30000; }
+            return null;
+        }
+    }
+    private static final class NickTabEntry { NickMatch match; long retryAt; }
+    private static String encode(String value) { try { return java.net.URLEncoder.encode(value, "UTF-8"); } catch (Exception e) { return value; } }
+    private static NickMatch parseNick(Reply reply, boolean denicker, String nick) {
+        if (reply.code != 200) return null;
+        try {
+            JsonObject root = JsonParser.parseString(reply.body).getAsJsonObject();
+            JsonArray rows = root.getAsJsonArray(denicker ? "nicks" : "data");
+            if (rows == null) return null;
+            for (JsonElement element : rows) {
+                JsonObject row = element.getAsJsonObject();
+                String shown = row.get("nick").getAsString();
+                String real = row.get(denicker ? "username" : "realIGN").getAsString();
+                String id = row.get("uuid").getAsString().replace("-", "");
+                if (!shown.equalsIgnoreCase(nick) || !real.matches("[A-Za-z0-9_]{1,16}")) continue;
+                UUID uuid = parseUuid(id);
+                if (uuid == null || uuid.version() == 4) return new NickMatch(shown, real, uuid, null, null, "");
+            }
+        } catch (RuntimeException ignored) { }
+        return null;
+    }
+    static final class NickMatch {
+        final String nick, name, killMessage; final UUID uuid; final Long finals, finalDeaths;
+        NickMatch(String nick, String name, UUID uuid, Long finals, Long finalDeaths, String killMessage) {
+            this.nick = nick; this.name = name; this.uuid = uuid; this.finals = finals; this.finalDeaths = finalDeaths; this.killMessage = killMessage;
+        }
+    }
+    static final class NickReply { final NickMatch match; final int denickerCode, trickCode; NickReply(NickMatch match, int denickerCode, int trickCode) { this.match = match; this.denickerCode = denickerCode; this.trickCode = trickCode; } }
     /**
      * Chat line for a player at least one blacklist reports for cheating, with stats and all tags. Null while that is
      * not known yet (also after a temporary error, which is asked again); "" when there is nothing to report.
@@ -188,6 +351,27 @@ public final class StatsService implements AutoCloseable {
             } else lines.add(CHAT_PREFIX + coloredName + "§7: " + lookupProblem(state));
             lines.add(CHAT_PREFIX + "§7Blacklist: " + lookupTags(entry));
             return lines;
+        }
+    }
+    /** One-line result for /denick: the typed lobby nick remains visible beside the real account's stats. */
+    List<String> denickLines(String nick, String realName, UUID uuid, boolean late) {
+        return denickLines(nick, realName, uuid, null, late);
+    }
+    List<String> denickLines(String nick, String realName, UUID uuid, NickMatch details, boolean late) {
+        synchronized (cache) {
+            Entry entry = cache.get(uuid);
+            String state = alertState(uuid);
+            if (!late && (entry == null || state.equals("pending") || listsDue(entry, clock.getAsLong()))) return null;
+            StringBuilder line = new StringBuilder(CHAT_PREFIX).append("§7Nick §f").append(nick)
+                .append(" §7→ real player §a").append(realName);
+            if (entry != null && entry.stats != null && entry.stats.status == null) {
+                line.append(" §8│ ").append(entry.stats.fields.get(Category.STARS))
+                    .append(" §8│ ").append(entry.stats.fields.get(Category.FKDR));
+            } else line.append(" §8│ §eBed Wars stats unavailable");
+            if (details != null && details.finals != null) line.append(" §8│ §7Finals: §f").append(details.finals);
+            if (details != null && !details.killMessage.isEmpty()) line.append(" §8│ §7Kill message: §f").append(details.killMessage);
+            line.append(" §8│ §7Blacklist: ").append(lookupTags(entry));
+            return Collections.singletonList(line.toString());
         }
     }
     /**
@@ -522,6 +706,8 @@ public final class StatsService implements AutoCloseable {
         try {
             Properties p = DisplaySettings.read(settingsRoot);
             String newHypixel = p.getProperty("hypixelKey", "").trim();
+            denickerKey = p.getProperty("denickerKey", "").trim();
+            trickApiKey = p.getProperty("trickApiKey", "").trim();
             String newMode = validMode(p.getProperty("mode", "overall"));
             applyAlertThresholds(p); // takes effect with the next alert check, no stats reload needed
             boolean hypixelChanged = !newHypixel.equals(hypixelKey), listChanged = false;
@@ -581,22 +767,26 @@ public final class StatsService implements AutoCloseable {
         list.on = next;
     }
     /** Keys that can be entered in /config: 0 is Hypixel, then every blacklist that needs one. */
-    static int credentialCount() { return Blacklists.Provider.keyCount() + 1; }
+    static int credentialCount() { return Blacklists.Provider.keyCount() + 3; }
     /** Name and whether a value is saved. The value itself is never returned. */
     String credentialLabel(int which) {
-        Blacklists.Provider provider = which == 0 ? null : Blacklists.Provider.values()[which - 1];
+        Blacklists.Provider provider = which == 0 || which > Blacklists.Provider.keyCount() ? null : Blacklists.Provider.values()[which - 1];
+        String special = which == 0 ? "hypixelKey" : which == Blacklists.Provider.keyCount() + 1 ? "denickerKey" : which == Blacklists.Provider.keyCount() + 2 ? "trickApiKey" : null;
+        if (special != null && which != 0) provider = null;
         boolean saved = false;
-        try { saved = !DisplaySettings.read(settingsRoot).getProperty(provider == null ? "hypixelKey" : provider.setting, "").trim().isEmpty(); }
+        try { saved = !DisplaySettings.read(settingsRoot).getProperty(special != null ? special : provider.setting, "").trim().isEmpty(); }
         catch (IOException ignored) { /* shown as not saved */ }
-        return (provider == null ? "Hypixel key" : provider.title + " key") + (saved ? " §a✓" : provider == null ? " §c✗" : " §8–");
+        String label = special == null ? provider.title + " key" : which == 0 ? "Hypixel key" : which == Blacklists.Provider.keyCount() + 1 ? "Denicker key" : "TrickAPI key";
+        return label + (saved ? " §a✓" : which == 0 ? " §c✗" : " §8–");
     }
     /** Saves a typed key ("-" removes it); the worker picks it up within a second. Returns the problem, or null when saved. */
     String saveCredential(int which, String input) throws IOException {
-        Blacklists.Provider provider = which == 0 ? null : Blacklists.Provider.values()[which - 1];
-        String setting = provider == null ? "hypixelKey" : provider.setting;
+        Blacklists.Provider provider = which == 0 || which > Blacklists.Provider.keyCount() ? null : Blacklists.Provider.values()[which - 1];
+        String setting = which == 0 ? "hypixelKey" : which == Blacklists.Provider.keyCount() + 1 ? "denickerKey" : which == Blacklists.Provider.keyCount() + 2 ? "trickApiKey" : provider == null ? "" : provider.setting;
+        if (setting.isEmpty()) return "This is not a valid key";
         boolean remove = input.trim().equals("-");
         String value = remove ? "" : Blacklists.normalize(input);
-        if (value == null) return (provider == null ? "Hypixel" : provider.title) + ": this is not a valid key";
+        if (value == null) return (which == 0 ? "Hypixel" : provider != null ? provider.title : which == Blacklists.Provider.keyCount() + 1 ? "Denicker" : "TrickAPI") + ": this is not a valid key";
         DisplaySettings.update(settingsRoot, p -> { if (remove) p.remove(setting); else p.setProperty(setting, value); });
         return null;
     }
@@ -930,8 +1120,10 @@ public final class StatsService implements AutoCloseable {
         return level + xp / 5000;
     }
     public void close() {
-        closed = true; worker.shutdownNow(); hypixelRequests.shutdownNow(); for (ListState list : lists) list.requests.shutdownNow(); queue.clear();
+        closed = true; worker.shutdownNow(); hypixelRequests.shutdownNow(); nickRequests.shutdownNow(); for (ListState list : lists) list.requests.shutdownNow(); queue.clear();
         synchronized (hypixel) { hypixel.notifyAll(); }
+        synchronized (denickerPace) { denickerPace.notifyAll(); }
+        synchronized (trickPace) { trickPace.notifyAll(); }
         for (ListState list : lists) synchronized (list.gate) { list.gate.notifyAll(); }
         synchronized (connections) { for (HttpURLConnection connection : connections) connection.disconnect(); connections.clear(); }
         synchronized (cache) { cache.clear(); }
