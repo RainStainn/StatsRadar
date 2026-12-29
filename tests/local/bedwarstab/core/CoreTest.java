@@ -124,7 +124,7 @@ public final class CoreTest {
             Blacklists.Result result = Blacklists.parse(Blacklists.Provider.valueOf(answer[0]), answer[1]);
             check(result.error == null && result.tags.toString().equals(answer[2]), answer[0] + " " + answer[1] + " gave " + result.tags + " " + result.error);
         }
-        check(Blacklists.notFound(Blacklists.Provider.WATCHER, "{\"blacklisted\":false}").error == null && Blacklists.notFound(Blacklists.Provider.VEGA, "{\"success\":false,\"cause\":\"No data found [uuid]\"}").error == null, "404 for a player who is not listed");
+        check(Blacklists.notFound(Blacklists.Provider.VEGA, "{\"success\":false,\"cause\":\"No data found [uuid]\"}").error == null, "404 for a player who is not listed");
         for (Blacklists.Provider list : Blacklists.Provider.values()) if (list != Blacklists.Provider.URCHIN && list != Blacklists.Provider.XADIA)
             check(Blacklists.notFound(list, "{\"success\":false,\"cause\":\"Not found\"}").error != null, "a wrong address is never clean: " + list);
         List<String> standard = local.bedwarstab.config.ColumnOrder.DEFAULT, custom = local.bedwarstab.config.ColumnOrder.parse("HP,evil,HP, Name,FKDR");

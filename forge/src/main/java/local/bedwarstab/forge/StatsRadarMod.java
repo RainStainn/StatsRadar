@@ -22,7 +22,7 @@ import org.apache.logging.log4j.Logger;
 public final class StatsRadarMod {
     /** Kept from the former name: with the same id Forge reports an old jar left in the mods folder as a duplicate. */
     public static final String ID = "statsrader";
-    public static final String VERSION = "1.1.1";
+    public static final String VERSION = "1.2.0";
     static final Logger LOG = LogManager.getLogger("StatsRadar");
     private ModSettings settings;
     private volatile boolean openConfig;
@@ -43,6 +43,7 @@ public final class StatsRadarMod {
                 ClientCommandHandler.instance.registerCommand(new LookupCommand("statsbw", watcher));
                 ClientCommandHandler.instance.registerCommand(new LookupCommand("check", watcher));
                 ClientCommandHandler.instance.registerCommand(new LookupCommand("srnote", watcher));
+                ClientCommandHandler.instance.registerCommand(new LookupCommand("sradd", watcher));
                 ClientCommandHandler.instance.registerCommand(new LookupCommand("srhelp", watcher));
             });
             MinecraftForge.EVENT_BUS.register(this);

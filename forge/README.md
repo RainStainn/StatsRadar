@@ -38,6 +38,7 @@ You can also use commands:
 | `/statsbw <player>` | show a player's Bed Wars stats and blacklist tags in your chat |
 | `/check <player>` | ask your blacklists whether a player is reported for cheating |
 | `/srnote <player> <note>` | save a note about a player; without a note it shows yours, `-` removes it |
+| `/sradd <player> <reason>` | add a player to the Stain blacklist (Stain moderators only) |
 | `/statsradar key <key>` | save your Hypixel API key |
 | `/statsradar urchin <key>` | save your Urchin key |
 | `/statsradar mode <overall\|solo\|doubles\|3s\|4s\|4v4>` | Bed Wars mode used for the stats |

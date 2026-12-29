@@ -33,6 +33,7 @@ You only need the installer from Releases. The folders here contain source code,
 - **Neighbor teams:** when a round starts, the stats of the two teams next to yours appear in your chat.
 - **Stats in chat:** stars and FKDR in front of messages from players in your lobby. Only you see them. Both can be switched off in `/config` → **Lobby alerts**.
 - **`/srnote <player> <note>`** saves your own note about a player, only on your PC. It appears in your chat when you meet them again; `-` as the note removes it.
+- **`/sradd <player> <reason>`** adds a player to the Stain blacklist, for example `/sradd Player1 cheating`. Only works with the key of a Stain moderator.
 - A **reminder** in chat about two hours before your 24-hour Hypixel key ends, and when Hypixel rejects it.
 - **`/srhelp`** lists all StatsRadar commands in your chat.
 - Masked API key fields; keys can be changed while you play.
@@ -65,7 +66,7 @@ Badlion blocks connecting to a game that is already running, and StatsRadar does
 
 Settings are stored in `%LOCALAPPDATA%\BedwarsTab\settings.properties`, the in-game part in `%LOCALAPPDATA%\BedwarsTab\app`. Keys are masked in the input fields but stored as plain text in the local settings file. Do not upload or share this file or your logs.
 
-Hypixel keys are used for stats requests to Hypixel. Every active blacklist is asked for the tags of the players in your game, so it receives their Minecraft UUIDs and, like any web service, sees your IP address. Vega and Caramel are active from the start because they need no key; turn them off in `/config` → **Blacklists** if you do not want that. A tag is a provider's marking and not proof of cheating on its own.
+Hypixel keys are used for stats requests to Hypixel. Every active blacklist is asked for the tags of the players in your game, so it receives their Minecraft UUIDs and, like any web service, sees your IP address. `/sradd` sends the player and your reason to Stain. Vega and Caramel are active from the start because they need no key; turn them off in `/config` → **Blacklists** if you do not want that. A tag is a provider's marking and not proof of cheating on its own.
 
 | Blacklist | Letter | How to get a key |
 |---|---|---|

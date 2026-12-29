@@ -8,7 +8,7 @@ import java.util.*;
  *
  * Urchin: GET https://api.urchin.gg/v3/player/tags?player=UUID, X-API-Key (https://api.urchin.gg/openapi.json).
  * Xadia: GET https://xadia.club/v1/player/UUID, X-API-Key (https://xadia.club/openapi.json), 600 requests / 5 min.
- * Watcher: https://docs.watchertag.com/docs, 60 requests / min. A player who is not listed is answered with 404.
+ * Watcher: https://docs.watchertag.com/docs, 60 requests / min; a request for 100 players counts once. Only its Bedwars list is asked.
  * Stain: https://api.stainbot.workers.dev/openapi.json, 120 requests / min and 5000 / day; a request for 32 players counts once.
  * Vega: https://api.bordic.xyz/openapi.yaml (Aurora API) and Caramel: https://foo.aurevelle.men/docs, 120 / min.
  * The last two are public: they need no key and are asked unless they are switched off.
@@ -33,7 +33,7 @@ final class Blacklists {
         String key(Properties settings) { return needsKey() ? settings.getProperty(setting, "").trim() : ""; }
         private boolean bearer() { return this == WATCHER || this == STAIN; }
         /** Players asked for in one request. */
-        int batch() { return this == STAIN ? 32 : 1; }
+        int batch() { return this == STAIN ? 32 : this == WATCHER ? 100 : 1; }
         /** Request header for the key; "" sends none. */
         String header() {
             return !needsKey() ? "" : bearer() ? "Authorization" : "X-API-Key";
@@ -62,7 +62,7 @@ final class Blacklists {
         switch (provider) {
             case URCHIN: return "https://api.urchin.gg/v3/player/tags?player=" + uuid;
             case XADIA: return "https://xadia.club/v1/player/" + uuid;
-            case WATCHER: return "https://api.watchertag.com/api/v1/blacklist/bedwars?uuid=" + uuid;
+            case WATCHER: return "https://api.watchertag.com/api/v1/blacklist/bulk/bedwars"; // POST, see body
             case STAIN: return "https://api.stainbot.workers.dev/v1/check"; // POST, see body
             // Automatic tags are marked "not a cheating tag" by Vega itself.
             case VEGA: return "https://api.bordic.xyz/v3/player/blacklist?uuid=" + uuid + "&ignore_automatic_tags=true";
@@ -85,11 +85,21 @@ final class Blacklists {
             Result result = Result.error("?");
             try {
                 JsonObject answer = answers == null || answers.size() != players.size() ? null : answers.get(i).getAsJsonObject();
-                if (answer != null && text(answer, "input").equalsIgnoreCase(players.get(i).toString())) result = parse(provider, answer.toString());
+                if (answer != null && sameId(text(answer, provider == Provider.WATCHER ? "query" : "input"), players.get(i))) result = parse(provider, answer.toString());
             } catch (RuntimeException e) { /* stays an error */ }
             results.add(result);
         }
         return results;
+    }
+
+    private static boolean sameId(String answered, UUID player) { return answered.replace("-", "").equalsIgnoreCase(player.toString().replace("-", "")); }
+
+    // ---------- adding a player ----------
+    /** Stain: only keys of moderators may add players; the server checks that. */
+    static final String ADD_ADDRESS = "https://api.stainbot.workers.dev/v1/blacklist";
+    static final int REASON_MIN = 3, REASON_MAX = 200;
+    static String addBody(UUID player, String reason) {
+        JsonObject root = new JsonObject(); root.addProperty("player", player.toString()); root.addProperty("reason", reason); return root.toString();
     }
 
     /** The key as it is stored, or null when the input cannot be one. */
@@ -109,9 +119,8 @@ final class Blacklists {
         boolean clean;
         switch (provider) {
             case URCHIN: case XADIA: clean = true; break;
-            case WATCHER: return parse(provider, json);
             case VEGA: clean = json.contains("No data found"); break;
-            case STAIN: clean = false; break;
+            case WATCHER: case STAIN: clean = false; break; // asked with POST, never answered with 404 for a player
             default: clean = json.contains("player_not_found");
         }
         return clean ? Result.of(Collections.<Kind, Boolean>emptyMap()) : Result.error("HTTP404");

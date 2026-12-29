@@ -48,11 +48,11 @@ public class ExtrasTest {
             StatsLookup lookup = new StatsLookup(service); String typed = "/SrHelp";
             check("".equals(StatsLookup.nameIn(typed)) && StatsLookup.nameIn("/srhelper") == null, "/srhelp is recognized");
             lookup.start(StatsLookup.commandIn(typed), "", null, "§f"); String help = String.join("\n", lookup.poll());
-            for (String command : new String[]{"/config", StatsLookup.STATS, StatsLookup.CHECK, StatsLookup.NOTE, StatsLookup.HELP}) check(help.contains("§f" + command), "help names " + command);
+            for (String command : new String[]{"/config", StatsLookup.STATS, StatsLookup.CHECK, StatsLookup.NOTE, StatsLookup.ADD, StatsLookup.HELP}) check(help.contains("§f" + command), "help names " + command);
             check(!help.contains("Usage"), "no usage error");
         }
 
-        stain(root);
+        stain(root); add(root);
 
         long hour = 3600000L, start = 1000000000000L; String key = "11111111-2222-3333-4444-555555555555";
         KeyReminder reminder = new KeyReminder(root);
@@ -106,6 +106,58 @@ public class ExtrasTest {
             }
             check(plain(service.tableCells(lobby.get(7), column)[0]).equals("S:?"), "answers for other players are refused");
         }
+    }
+    /** /sradd sends one player once; only a moderator key works, and a refusal does not stop the normal lookups. */
+    private static void add(Path base) throws Exception {
+        UUID player = UUID.fromString("10000000-0000-4000-8000-000000000007");
+        check("Name".equals(StatsLookup.nameIn("/SRADD Name kill aura")) && StatsLookup.noteIn("/sradd Name kill aura").equals("kill aura") && StatsLookup.nameIn("/sradds Name x") == null, "/sradd is recognized");
+        Path root = Files.createTempDirectory(base, "add-"); Properties p = new Properties();
+        p.setProperty("stainKey", "s-test"); p.setProperty("useVega", "false"); p.setProperty("useCaramel", "false"); DisplaySettings.write(root, p);
+        int[] code = {201}, checks = {0}; List<String> sent = Collections.synchronizedList(new ArrayList<>());
+        StatsService.Transport transport = new StatsService.Transport() {
+            @Override public StatsService.Reply fetch(String url, String header, String key) {
+                check(url.equals("https://api.mojang.com/users/profiles/minecraft/Offline") && key.isEmpty(), "only the name lookup: " + url);
+                return new StatsService.Reply(200, "{\"id\":\"" + player.toString().replace("-", "") + "\",\"name\":\"Offline\"}", "", "", "");
+            }
+            @Override public StatsService.Reply post(String url, String header, String key, String json) {
+                check(header.equals("Authorization") && key.equals("Bearer s-test"), "key header");
+                if (url.endsWith("/v1/check")) { checks[0]++; return new StatsService.Reply(200, "{\"results\":[{\"input\":\"" + player + "\",\"status\":\"not_listed\"}]}", "", "", ""); }
+                check(url.equals("https://api.stainbot.workers.dev/v1/blacklist"), "address: " + url);
+                sent.add(json); return new StatsService.Reply(code[0], "", "", "", "");
+            }
+        };
+        List<DisplaySettings.Category> column = List.of(DisplaySettings.Category.BLACKLIST);
+        try (StatsService service = new StatsService(root, transport, () -> 1000000, false)) {
+            service.applyDisplaySettings(new DisplaySettings(EnumSet.of(DisplaySettings.Category.BLACKLIST)));
+            StatsLookup lookup = new StatsLookup(service);
+            for (String reason : new String[]{null, "  ", "§c", "ab", "x".repeat(201)}) {
+                lookup.start(StatsLookup.ADD, "Name", player, "§f", reason); String line = String.join("", lookup.poll());
+                check(line.contains("Usage") || line.contains("characters"), "a reason is needed: " + line);
+            }
+            lookup.start(StatsLookup.ADD, "Nick", UUID.fromString("10000000-0000-1000-8000-000000000007"), "§f", "cheating");
+            check(plain(String.join("", lookup.poll())).contains("Nothing was added") && sent.isEmpty(), "a nick is never added");
+            service.tableCells(player, column); service.pump(); check(checks[0] == 1, "loaded once");
+            Object[][] cases = {{201, "Added to the Stain blacklist: Name – kill \"aura\""}, {403, "Only Stain moderators"}, {409, "already on"}, {401, "rejects your key"}, {404, "does not know"}, {400, "did not accept"}, {429, "limit"}, {503, "HTTP503"}, {0, "/check"}};
+            for (Object[] c : cases) {
+                code[0] = (Integer) c[0]; sent.clear(); lookup.start(StatsLookup.ADD, "Name", player, "§c", " kill  \"aura\" ");
+                lookup.start(StatsLookup.ADD, "name", player, "§c", "second time");
+                String line = answer(lookup); check(line.contains((String) c[1]), c[0] + ": " + line);
+                check(sent.equals(List.of("{\"player\":\"" + player + "\",\"reason\":\"kill \\\"aura\\\"\"}")), "sent exactly once: " + sent);
+                service.tableCells(player, column); service.pump(); check(checks[0] == 2, "asked again after adding, not after a refusal: " + checks[0]);
+                check(plain(service.tableCells(player, column)[0]).equals("–"), "a refusal does not stop the lookups");
+            }
+            code[0] = 201; sent.clear(); lookup.start(StatsLookup.ADD, "Offline", null, "§f", "cheating");
+            check(answer(lookup).contains("Added") && sent.size() == 1 && sent.get(0).contains(player.toString()), "a player outside the lobby is found by name");
+        }
+        p.setProperty("stainKey", ""); DisplaySettings.write(root, p); sent.clear();
+        try (StatsService service = new StatsService(root, transport, () -> 1000000, false)) {
+            StatsLookup lookup = new StatsLookup(service); lookup.start(StatsLookup.ADD, "Name", player, "§f", "cheating");
+            check(answer(lookup).contains("moderator key") && sent.isEmpty(), "without a key nothing is sent");
+        }
+    }
+    private static String answer(StatsLookup lookup) throws Exception {
+        for (int i = 0; i < 300; i++) { List<String> lines = lookup.poll(); if (!lines.isEmpty()) return plain(String.join("|", lines)); Thread.sleep(10); }
+        throw new AssertionError("no answer");
     }
     private static String plain(String text) { return text.replaceAll("§.", ""); }
     private static void check(boolean condition, String message) { if (!condition) throw new AssertionError(message); }

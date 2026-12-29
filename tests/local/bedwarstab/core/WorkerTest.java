@@ -229,7 +229,7 @@ public class WorkerTest {
         String[][] lists = {
             {"api.urchin.gg", "X-API-Key", "urchin", "{\"tags\":[]}"},
             {"xadia.club", "X-API-Key", "xadia", "{\"tags\":[]}"},
-            {"api.watchertag.com", "Authorization", "watcher", "{\"blacklisted\":true,\"entry\":{\"status\":[\"pending\"],\"type\":[\"blatant\",\"sniper\"]}}"},
+            {"api.watchertag.com", "Authorization", "watcher", "{\"results\":[{\"query\":\"" + FIRST + "\",\"blacklisted\":true,\"entry\":{\"status\":[\"pending\"],\"type\":[\"blatant\",\"sniper\"]}}]}"},
             {"api.bordic.xyz", "", "", "{\"success\":true,\"blacklisted\":true,\"data\":{\"type\":\"Cheater/Risky\"}}"},
             {"foo.aurevelle.men", "", "", "{\"blacklisted\":true,\"tags\":[{\"type\":\"Legit Sniper\",\"verified\":false}]}"}};
         for (String[] list : lists) if (!list[2].isEmpty()) p.setProperty(list[2] + "Key", list[2] + "-secret");
@@ -242,7 +242,7 @@ public class WorkerTest {
             if (uri.getHost().equals("api.hypixel.net")) return reply(200, PLAYER);
             for (String[] list : lists) if (list[0].equals(uri.getHost())) {
                 String wanted = list[2].isEmpty() ? "" : (list[2].equals("watcher") ? "Bearer " : "") + list[2] + "-secret";
-                if (!uri.getScheme().equals("https") || !header.equals(list[1]) || !key.equals(wanted) || url.contains("secret") || !url.contains(FIRST.toString())) throw new AssertionError("request to " + list[0]);
+                if (!uri.getScheme().equals("https") || !header.equals(list[1]) || !key.equals(wanted) || url.contains("secret") || !(list[2].equals("watcher") ? url.endsWith("/api/v1/blacklist/bulk/bedwars") : url.contains(FIRST.toString()))) throw new AssertionError("request to " + list[0]);
                 asked.add(list[0]); return reply(200, list[3]);
             }
             throw new AssertionError("unexpected host " + uri.getHost());

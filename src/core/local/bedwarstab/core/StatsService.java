@@ -153,6 +153,30 @@ public final class StatsService implements AutoCloseable {
     /** Name to UUID, for players who are not in the Tab list. Mojang's public service; no key is sent. */
     Reply profile(String name) { return transport.fetch("https://api.mojang.com/users/profiles/minecraft/" + name, "", ""); }
     /**
+     * Adds a player to the Stain blacklist and returns the chat line about it. Sent once and never repeated. Waits for the
+     * answer, so not for the game thread. A refusal leaves the key's normal lookups alone: 403 only means "no moderator".
+     */
+    String addToBlacklist(UUID uuid, String coloredName, String reason) {
+        ListState list = lists[Blacklists.Provider.STAIN.ordinal()];
+        String credential = list.credential;
+        if (credential.isEmpty()) return "§cYou need a Stain moderator key. Enter it in §f/config §c→ API keys.";
+        Reply r = transport.post(Blacklists.ADD_ADDRESS, list.provider.header(), list.provider.headerValue(credential), Blacklists.addBody(uuid, reason));
+        switch (r.code) {
+            case 200: case 201:
+                // Ask again, so the new entry shows up in the Tab list.
+                synchronized (cache) { Entry entry = cache.get(uuid); if (entry != null) entry.listDue[list.provider.ordinal()] = 0; }
+                return "§aAdded to the Stain blacklist: " + coloredName + " §8– §f" + reason;
+            case 409: return coloredName + " §eis already on the Stain blacklist. Nothing was changed.";
+            case 401: return "§cStain rejects your key. Check it in §f/config §c→ API keys.";
+            case 403: return "§cOnly Stain moderators can add players. Your key is not a moderator key.";
+            case 404: return "§cStain does not know this player.";
+            case 400: return "§cStain did not accept the player or the reason.";
+            case 429: return "§eStain's request limit is reached. Try again in a moment.";
+            case 0: return "§eNo answer from Stain. Look with §f/check §ewhether it worked before you try again.";
+            default: return "§cStain could not add the player (" + label(r.code) + ").";
+        }
+    }
+    /**
      * Chat line for a player at least one blacklist reports for cheating, with stats and all tags. Null while that is
      * not known yet (also after a temporary error, which is asked again); "" when there is nothing to report.
      */
@@ -780,7 +804,7 @@ public final class StatsService implements AutoCloseable {
             }
             conn.setConnectTimeout(5000); conn.setReadTimeout(5000); conn.setInstanceFollowRedirects(false);
             if (!header.isEmpty()) conn.setRequestProperty(header, key);
-            conn.setRequestProperty("User-Agent", "StatsRadar/1.1.1");
+            conn.setRequestProperty("User-Agent", "StatsRadar/1.2.0");
             conn.setRequestProperty("Accept", "application/json");
             if (json != null) {
                 byte[] body = json.getBytes(StandardCharsets.UTF_8);

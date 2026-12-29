@@ -230,7 +230,7 @@ final class AutoWho implements AutoCloseable {
         else if (ready > 0 || !evaluated.isEmpty()) alertState = "no_players_over_threshold";
         else if (!alertState.startsWith("hook_error_")) alertState = "no_unchecked_players";
     }
-    /** "/statsbw NAME", "/check NAME" or "/srnote NAME NOTE" typed in the chat; the answer is printed by a later tick. */
+    /** "/statsbw NAME", "/check NAME", "/srnote NAME NOTE" or "/sradd NAME REASON" typed in the chat; the answer is printed by a later tick. */
     synchronized void lookup(Object minecraft, String typed, String name) throws ReflectiveOperationException {
         if (closed || lookups == null) return;
         // Like any other command, it can be recalled with the arrow keys.

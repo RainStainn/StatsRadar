@@ -159,6 +159,7 @@
           <tr><td><code>/statsbw &lt;player&gt;</code></td><td>Show any player's Bed Wars stats and blacklist tags in your chat.</td></tr>
           <tr><td><code>/check &lt;player&gt;</code></td><td>Ask your blacklists whether a player is reported for cheating.</td></tr>
           <tr><td><code>/srnote &lt;player&gt; &lt;note&gt;</code></td><td>Save your own note about a player, only on your PC. It appears when you meet them again; <code>-</code> as the note removes it.</td></tr>
+          <tr><td><code>/sradd &lt;player&gt; &lt;reason&gt;</code></td><td>Add a player to the Stain blacklist. Only works with the key of a Stain moderator.</td></tr>
           <tr><td><em>Neighbor teams</em></td><td>When a round starts, the stats of the two teams next to yours appear in your chat.</td></tr>
           <tr><td><em>Stats in chat</em></td><td>Stars and FKDR in front of messages from players in your lobby, visible only to you. Switch both off in <code>/config</code> → <em>Lobby alerts</em>.</td></tr>
           <tr><td><em>Menu key</em></td><td>Click <em>Menu key</em> in <code>/config</code> and press a key. That key then opens and closes the settings while you play. Backspace removes it.</td></tr>
@@ -174,7 +175,7 @@
     <section id="privacy" class="section two">
       <div>
         <h2>Privacy</h2>
-        <p>Your keys stay on your PC and are never shown again in game. StatsRadar asks the Hypixel API and the blacklists you set up for the players in your game and those you look up. For <code>/statsbw</code>, <code>/check</code> and <code>/srnote</code>, the name of a player who is not in your lobby is sent to Mojang to find their account. Your notes stay on your PC. Nothing else is sent anywhere.</p>
+        <p>Your keys stay on your PC and are never shown again in game. StatsRadar asks the Hypixel API and the blacklists you set up for the players in your game and those you look up. For <code>/statsbw</code>, <code>/check</code>, <code>/srnote</code> and <code>/sradd</code>, the name of a player who is not in your lobby is sent to Mojang to find their account. Your notes stay on your PC. <code>/sradd</code> sends the player and your reason to Stain. Nothing else is sent anywhere.</p>
       </div>
       <div>
         <h2>Hypixel rules</h2>

@@ -8,18 +8,18 @@ import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.util.BlockPos;
 
-/** /statsbw, /check, /srnote and /srhelp in the chat. Handled locally, never sent to the server. */
+/** /statsbw, /check, /srnote, /sradd and /srhelp in the chat. Handled locally, never sent to the server. */
 final class LookupCommand extends CommandBase {
     private final String name;
     private final MatchWatcher watcher;
     LookupCommand(String name, MatchWatcher watcher) { this.name = name; this.watcher = watcher; }
 
     @Override public String getCommandName() { return name; }
-    @Override public String getCommandUsage(ICommandSender sender) { return name.equals("srhelp") ? "/srhelp" : "/" + name + " <player name>"; }
+    @Override public String getCommandUsage(ICommandSender sender) { return name.equals("srhelp") ? "/srhelp" : "/" + name + " <player name>" + (name.equals("sradd") ? " <reason>" : ""); }
     @Override public boolean canCommandSenderUseCommand(ICommandSender sender) { return true; }
     /** A missing or impossible name is answered with the usage line. */
     @Override public void processCommand(ICommandSender sender, String[] args) {
-        boolean note = name.equals("srnote") && args.length > 1;
+        boolean note = (name.equals("srnote") || name.equals("sradd")) && args.length > 1;
         watcher.lookup("/" + name, args.length == 1 || note ? args[0] : "", note ? String.join(" ", java.util.Arrays.asList(args).subList(1, args.length)) : null);
     }
 
