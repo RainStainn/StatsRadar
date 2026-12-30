@@ -89,6 +89,7 @@ public class DirectIntegrationTest {
         self.y = self.A = (float) (180 + side); self.z = self.B = (float) -up;
         double away = Math.sqrt(4 + 100 + (above + line) * (above + line));
         label(mc, "stats", 427, 240, size * f * 240 / (away + 0.1), -1);
+        mc.f.j.remove(self); // your own line is checked below
         mc.t.aB = 1; label(mc, "stats", 427, 240, size * f * 240 / (away + 4), -1); // third person, 4 blocks further back
         mc.t.aB = 2; self.y = self.A = (float) side; self.z = self.B = (float) up; // seen from the front, looking away from the player
         label(mc, "stats", 427, 240, size * f * 240 / (away + 4), -1); mc.t.aB = 0;
@@ -97,11 +98,27 @@ public class DirectIntegrationTest {
         avn.labels.clear(); mc.q.tab().a(false);
         if (avn.labels.size() != 1 || avn.labels.get(0).y() <= 240 - (above + line) * pixels) throw new AssertionError("view bobbing ignored");
         mc.t.d = false;
-        mc.h.sight = false; try { Thread.sleep(120); } catch (InterruptedException e) { throw new AssertionError(e); }
-        label(mc, "stats", x, 240 - (above + line) * pixels, size * pixels, 0x50FFFFFF); mc.h.sight = true;
+        // Behind a wall the line is faint; glass and barriers hide nothing; half behind it, only the hidden letters are faint.
+        double y = 240 - (above + line) * pixels;
+        mc.f.wallFrom = 0; pause(); label(mc, "stats", x, y, size * pixels, 0x50FFFFFF);
+        mc.f.wall.material = arm.s; pause(); label(mc, "stats", x, y, size * pixels, -1);
+        mc.f.wall.material = arm.d; mc.f.wall.type = -1; pause(); label(mc, "stats", x, y, size * pixels, -1); mc.f.wall.type = 3;
+        // The ray to the middle of the line crosses the wall at x = 101.01.
+        Bridge.nametagHandler = values -> "§aab§ccd"; mc.f.wallFrom = 100 + 2 * 5.1 / 10.1; pause();
+        avn.labels.clear(); mc.q.tab().a(false);
+        if (avn.labels.size() != 2 || !avn.labels.get(0).text().equals("§aab§c") || avn.labels.get(0).color() != -1 || !avn.labels.get(1).text().equals("§a§ccd") || avn.labels.get(1).color() != 0x50FFFFFF)
+            throw new AssertionError("half hidden line: " + avn.labels);
+        mc.f.wallFrom = Double.MAX_VALUE; Bridge.nametagHandler = values -> "stats";
+        // Your own line: only in third person, above your head, from behind and from the front.
+        mc.f.j.clear(); mc.f.j.add(self); self.P = 100; self.Q = 64; self.R = 100; self.nameHidden = true;
+        label(mc, null, 0, 0, 0, 0);
+        for (int person = 1; person <= 2; person++) { mc.t.aB = person; label(mc, "stats", 427, 240 - (above + line) * f * 240 / 4, size * f * 240 / 4, -1); }
+        self.sneaking = true; label(mc, null, 0, 0, 0, 0); self.sneaking = false; mc.t.aB = 0;
         if (mc.renderManager.renderer() != before || before.getClass() != bln.class || !bfl.transforms.isEmpty()) throw new AssertionError("nametags changed the game's drawing");
         mc.f.j.clear(); mc.viewer = null; Bridge.nametagHandler = handler;
     }
+    /** Longer than a line-of-sight answer is kept. */
+    private static void pause() { try { Thread.sleep(170); } catch (InterruptedException e) { throw new AssertionError(e); } }
     private static void label(ave mc, String text, double x, double y, double scale, int color) {
         avn.labels.clear(); int frames = mc.q.tab().frames; var matrix = avp.graphics.getTransform();
         mc.q.tab().a(false);

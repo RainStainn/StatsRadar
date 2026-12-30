@@ -23,7 +23,7 @@ You only need the installer from Releases. The folders here contain source code,
 
 - Ordered Tab table with tag/stars, name, FKDR, BBLR, WLR, wins, winstreak and more selectable stats. Players can hide their winstreak; it then shows `?`.
 - Hypixel prestige colours for stars, from 0 to 10,000+.
-- An extra line with stars and FKDR above every player's nametag; the normal name stays unchanged.
+- An extra line with stars and FKDR above every player's nametag; the normal name stays unchanged. Your own line appears in third person (F5).
 - Colour tiers for stat values; blacklist tags and HP on the far right.
 - **Six blacklists** in one column. Vega and Caramel work without a key; Urchin, Xadia, Watcher and Stain need your own. The letters behind a tag show who reported it, for example `CHEAT UX`; `?` marks unverified reports. Each list can be switched off.
 - **`/config`** in game with one page each for the Tab columns and their order, blacklists, API keys, lobby alerts and appearance. Set a **Menu key** there to open the settings with one key press.

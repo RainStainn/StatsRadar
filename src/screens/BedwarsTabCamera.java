@@ -56,6 +56,14 @@ final class BedwarsTabCamera {
         return new double[]{out[0] * zoom / aspect / depth, out[1] * zoom / depth, depth};
     }
     double zoom() { return zoom; }
+    /** The camera's right (0) or up (1) direction in the world. */
+    double[] axis(int row) { return new double[]{view[row], view[4 + row], view[8 + row]}; }
+    /** Where the camera is in the world: the view matrix only turns and moves, so its inverse is the transposed rotation. */
+    double[] position() {
+        double[] out = {x, y, z};
+        for (int column = 0; column < 3; column++) for (int row = 0; row < 3; row++) out[column] -= view[column * 4 + row] * view[12 + row];
+        return out;
+    }
     private void hurt(pr entity, float partial) {
         if (entity.bn() <= 0) rotate(40 - 8000 / (entity.ax + partial + 200), 0, 0, 1);
         double time = entity.au - partial;

@@ -3,6 +3,8 @@ package local.bedwarstab.forge;
 import java.lang.reflect.Method;
 import java.util.UUID;
 import local.bedwarstab.core.ModStats;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.AbstractClientPlayer;
 import net.minecraft.client.entity.EntityOtherPlayerMP;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.client.renderer.entity.RendererLivingEntity;
@@ -14,6 +16,7 @@ import net.minecraftforge.fml.relauncher.ReflectionHelper;
 
 /**
  * Draws stars and FKDR as an extra line above a player's normal nametag, without changing the nametag itself.
+ * Your own line appears only in third person (F5).
  * Uses Minecraft's own visibility rule (canRenderName), so invisible players and hidden team names never get a
  * line: the mod must not reveal anything the game hides.
  */
@@ -36,13 +39,16 @@ final class NametagRenderer {
 
     @SubscribeEvent
     public void onName(RenderLivingEvent.Specials.Post<EntityLivingBase> event) {
-        if (!(event.entity instanceof EntityOtherPlayerMP) || !settings.nametagStats() || !guard.onHypixel()) return;
-        EntityOtherPlayerMP player = (EntityOtherPlayerMP) event.entity;
+        // The inventory draws you as well, but without a shadow; no line there.
+        boolean own = event.entity == Minecraft.getMinecraft().thePlayer;
+        if (own && (Minecraft.getMinecraft().gameSettings.thirdPersonView == 0 || !event.renderer.getRenderManager().isRenderShadow())) return;
+        if (!own && !(event.entity instanceof EntityOtherPlayerMP) || !settings.nametagStats() || !guard.onHypixel()) return;
+        AbstractClientPlayer player = (AbstractClientPlayer) event.entity;
         if (player.isSneaking()) return;
         UUID id = player.getUniqueID();
         if (id == null || id.version() == 2) return; // Hypixel NPCs
         try {
-            if (!(Boolean) canRenderName.invoke(event.renderer, player)) return;
+            if (!own && !(Boolean) canRenderName.invoke(event.renderer, player)) return;
             String line = stats.nametagLine(id);
             if (line == null || line.isEmpty()) return;
             // Up close, Minecraft moves the name up one line to show a score (such as health) below it.

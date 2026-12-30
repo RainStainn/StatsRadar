@@ -1,0 +1,2 @@
+/** BlockPos */
+public class cj { }
