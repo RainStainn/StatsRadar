@@ -646,13 +646,13 @@ public final class StatsService implements AutoCloseable {
     }
     /** Keys that can be entered in /config: 0 is Hypixel, then every blacklist that needs one. */
     static int credentialCount() { return Blacklists.Provider.keyCount() + 1; }
-    /** Name and whether a value is saved. The value itself is never returned. */
+    /** Name, a tab and the length of the saved value (0: none), for the dots in /config. The value itself is never returned. */
     String credentialLabel(int which) {
         Blacklists.Provider provider = which == 0 ? null : Blacklists.Provider.values()[which - 1];
-        boolean saved = false;
-        try { saved = !DisplaySettings.read(settingsRoot).getProperty(provider == null ? "hypixelKey" : provider.setting, "").trim().isEmpty(); }
+        int length = 0;
+        try { length = DisplaySettings.read(settingsRoot).getProperty(provider == null ? "hypixelKey" : provider.setting, "").trim().length(); }
         catch (IOException ignored) { /* shown as not saved */ }
-        return (provider == null ? "Hypixel key" : provider.title + " key") + (saved ? " §a✓" : provider == null ? " §c✗" : " §8–");
+        return (provider == null ? "Hypixel key" : provider.title + " key") + "\t" + length;
     }
     /** Saves a typed key ("-" removes it); the worker picks it up within a second. Returns the problem, or null when saved. */
     String saveCredential(int which, String input) throws IOException {
@@ -804,7 +804,7 @@ public final class StatsService implements AutoCloseable {
             }
             conn.setConnectTimeout(5000); conn.setReadTimeout(5000); conn.setInstanceFollowRedirects(false);
             if (!header.isEmpty()) conn.setRequestProperty(header, key);
-            conn.setRequestProperty("User-Agent", "StatsRadar/1.2.0");
+            conn.setRequestProperty("User-Agent", "StatsRadar/1.2.1");
             conn.setRequestProperty("Accept", "application/json");
             if (json != null) {
                 byte[] body = json.getBytes(StandardCharsets.UTF_8);

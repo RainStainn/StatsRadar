@@ -22,7 +22,7 @@ import org.apache.logging.log4j.Logger;
 public final class StatsRadarMod {
     /** Kept from the former name: with the same id Forge reports an old jar left in the mods folder as a duplicate. */
     public static final String ID = "statsrader";
-    public static final String VERSION = "1.2.0";
+    public static final String VERSION = "1.2.1";
     static final Logger LOG = LogManager.getLogger("StatsRadar");
     private ModSettings settings;
     private volatile boolean openConfig;

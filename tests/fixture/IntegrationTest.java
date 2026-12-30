@@ -1,9 +1,15 @@
+import java.util.*;
 import java.nio.file.*;
 import local.bedwarstab.Boot;
 
 public class IntegrationTest {
     static String order(axu menu) {
         return menu.buttons().stream().filter(b -> b.k >= 500).map(b -> b.j.replaceAll("§.", "")).collect(java.util.stream.Collectors.joining(","));
+    }
+    /** Draws the menu and counts key dots of one colour; each dot has two strips. */
+    static int dots(axu menu, int color) {
+        avp.reset(menu.l, menu.m); menu.a(0, 0, 0f);
+        return (int) avp.rectangleColors.stream().filter(c -> c == color).count() / 2;
     }
     static avw[] fields(axu menu) throws Exception {
         var field = menu.getClass().getDeclaredField("fields"); field.setAccessible(true); return (avw[]) field.get(menu);
@@ -113,12 +119,23 @@ public class IntegrationTest {
         avw[] keys = fields(menu);
         menu.press(keys[2].x + 1, keys[2].y + 1); avw.clipboard = "test-xadia-key"; menu.type((char) 22, 47);
         if (!keys[2].b().isEmpty() || !Files.readString(keyFile).contains("xadiaKey=test-xadia-key")) throw new AssertionError("pasted key not saved or still visible");
+        // One dot per character of every saved key; a selected key is grey, typed characters are dots too.
+        int keyLength = 0; java.util.Properties stored = new java.util.Properties();
+        try (var in = Files.newBufferedReader(keyFile)) { stored.load(in); }
+        for (String name : stored.stringPropertyNames()) if (name.endsWith("Key") && !name.equals("menuKey")) keyLength += stored.getProperty(name).length();
+        menu.type('\r', 28); keys[2].b(false);
+        if (keyLength < 14 || dots(menu, -1) != keyLength || avp.texts.stream().anyMatch(t -> t.value().contains("xadia-key"))) throw new AssertionError("dots for saved keys: " + dots(menu, -1) + " of " + keyLength);
+        javax.imageio.ImageIO.write(avp.canvas, "png", Path.of(args[0], "keys-preview.png").toFile());
+        keys[2].b(true);
+        if (dots(menu, 0xFF707070) != 14) throw new AssertionError("a selected saved key is grey");
         for (char ch : "abc".toCharArray()) menu.type(ch, 0);
+        if (dots(menu, 0xFF707070) != 0 || dots(menu, -1) != keyLength - 14 + 3 || avp.texts.stream().anyMatch(t -> t.value().contains("abc"))) throw new AssertionError("typed characters are dots");
         menu.key(1); menu = ave.A().m; // leaving the page saves too
         if (menu.buttons().size() != 7 || !Files.readString(keyFile).contains("xadiaKey=abc")) throw new AssertionError("Escape must save and go back one page");
         menu.click(403); menu = ave.A().m; keys = fields(menu);
         menu.press(keys[2].x + 1, keys[2].y + 1); menu.type('-', 0); menu.type('\r', 28);
         menu.press(keys[1].x + 1, keys[1].y + 1); avw.clipboard = "http://not-encrypted.example"; menu.type((char) 22, 47);
+        if (dots(menu, 0xFFFF5555) != "http://not-encrypted.example".length()) throw new AssertionError("a refused key is red");
         if (keys[1].color != 0xFF5555 || Files.readString(keyFile).contains("not-encrypted") || Files.readString(keyFile).contains("xadiaKey")) throw new AssertionError("invalid key accepted or key not removed");
         menu.key(1); menu = ave.A().m; menu.click(404); menu = ave.A().m;
         // Alert limits are typed: click a field, type, Enter saves; letters are ignored, invalid values are not saved.

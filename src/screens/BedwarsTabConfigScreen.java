@@ -6,7 +6,7 @@ import local.bedwarstab.bridge.Bridge;
  * Small GuiScreen compiled against the installed Minecraft 1.8.9 mappings.
  * Obfuscated names used here: axu GuiScreen, avs GuiButton, avw GuiTextField (a(String) setText, b() getText,
  * b(boolean) setFocused, m() isFocused, g() drawTextBox, a(char,int) textboxKeyTyped, a(int,int,int) mouseClicked,
- * a() updateCursorCounter, f(int) setMaxStringLength, g(int) setTextColor).
+ * a() updateCursorCounter, i() getCursorPosition, f(int) setMaxStringLength, g(int) setTextColor).
  */
 public final class BedwarsTabConfigScreen extends axu {
     private static final int MAIN = 0, COLUMNS = 1, BLACKLISTS = 2, KEYS = 3, ALERTS = 4, APPEARANCE = 5, ORDER = 6;
@@ -32,6 +32,9 @@ public final class BedwarsTabConfigScreen extends axu {
     /** Text fields of this page: the two alert limits, or one per key. */
     private avw[] fields = new avw[0];
     private String[] fieldLabels = new String[0];
+    /** Page API keys: length of each saved key (the key itself never reaches this screen), and fields with a refused input. */
+    private int[] savedLengths = new int[0];
+    private boolean[] refused = new boolean[0];
 
     public BedwarsTabConfigScreen() { this(MAIN); }
     private BedwarsTabConfigScreen(int page) { this.page = page; }
@@ -43,7 +46,7 @@ public final class BedwarsTabConfigScreen extends axu {
         left = (l - panel) / 2;
         String[] labels = Bridge.config(-1);
         int nametag = nametagIndex(labels), rows;
-        if (page == KEYS) { fieldLabels = keyLabels(); rows = 1 + fieldLabels.length / 2; }
+        if (page == KEYS) { keyLabels(); rows = fieldLabels.length; }
         else if (page == ALERTS) { fieldLabels = ALERT_LABELS; rows = 3; }
         else if (page == COLUMNS) rows = (nametag + 2) / 2;
         else if (page == BLACKLISTS) rows = 1 + (labels.length - EXTRAS - nametag - 1) / 2;
@@ -103,6 +106,7 @@ public final class BedwarsTabConfigScreen extends axu {
     }
     private void fields() {
         avw[] old = fields;
+        refused = new boolean[fieldLabels.length];
         fields = new avw[page == KEYS || page == ALERTS ? fieldLabels.length : 0];
         for (int which = 0; which < fields.length; which++) {
             avw field = new avw(300 + which, q, fieldX(which), fieldY(which), fieldWidth(which), 18);
@@ -113,19 +117,45 @@ public final class BedwarsTabConfigScreen extends axu {
             color(which, valid(which));
         }
     }
-    /** Keys: Hypixel in the first row, then two per row with the name inside the empty field. Limits: name on the left. */
-    private int fieldX(int which) { return page != KEYS ? left + 76 : left + 1 + (which > 0 && which % 2 == 0 ? (panel - 8) / 2 + 8 : 0); }
-    private int fieldY(int which) { return top + (page == KEYS ? (which + 1) / 2 : which) * ROW + 1; }
-    private int fieldWidth(int which) { return page != KEYS ? panel - 77 : (which == 0 ? panel : (panel - 8) / 2) - 2; }
+    /** One field per row, its name on the left. */
+    private int fieldX(int which) { return left + 76; }
+    private int fieldY(int which) { return top + which * ROW + 1; }
+    private int fieldWidth(int which) { return panel - 77; }
     /** The switches are: Tab columns, nametag stats, one per blacklist; the status line is last. */
     private static int nametagIndex(String[] labels) {
         for (int index = 0; index < labels.length; index++) if (labels[index].startsWith("Nametag")) return index;
         return labels.length;
     }
-    private static String[] keyLabels() {
+    private void keyLabels() {
         java.util.List<String> labels = new java.util.ArrayList<String>();
         for (String label; (label = Bridge.credential(labels.size(), null)) != null; ) labels.add(label);
-        return labels.toArray(new String[0]);
+        fieldLabels = new String[labels.size()]; savedLengths = new int[labels.size()];
+        for (int which = 0; which < fieldLabels.length; which++) keyLabel(which, labels.get(which));
+    }
+    /** label: the name and, after a tab, the number of characters of the saved key. */
+    private void keyLabel(int which, String label) {
+        int tab = label.indexOf('\t');
+        fieldLabels[which] = tab < 0 ? label : label.substring(0, tab);
+        savedLengths[which] = tab < 0 ? 0 : Integer.parseInt(label.substring(tab + 1));
+    }
+    /** A key field like Minecraft's own text field, but with one dot per character: white when saved or typed, red when refused. */
+    private void drawKey(int which) {
+        int x = fieldX(which), y = fieldY(which), width = fieldWidth(which), typed = fields[which].b().length();
+        boolean focused = fields[which].m();
+        avp.a(x - 1, y - 1, x + width + 1, y + 19, 0xFFA0A0A0);
+        avp.a(x, y, x + width, y + 18, 0xFF000000);
+        int count = typed > 0 ? typed : savedLengths[which], room = width - 10;
+        if (count == 0 && !focused) { q.a("not set", (float) (x + 4), (float) (y + 5), 0x808080); return; }
+        int step = count * 6 <= room ? 6 : 5, fits = room / step, cursor = typed > 0 ? fields[which].i() : 0;
+        int first = Math.max(0, cursor - fits), shown = Math.min(fits, count - first);
+        // While the field is selected, a saved key is grey: typing replaces it.
+        int color = refused[which] ? 0xFFFF5555 : focused && typed == 0 ? 0xFF707070 : 0xFFFFFFFF;
+        for (int dot = 0; dot < shown; dot++) {
+            int left = x + 5 + dot * step;
+            avp.a(left, y + 8, left + 4, y + 10, color); // two strips without corners, so the dot looks round
+            avp.a(left + 1, y + 7, left + 3, y + 11, color);
+        }
+        if (focused && System.currentTimeMillis() / 500 % 2 == 0) avp.a(x + 3 + (cursor - first) * step, y + 4, x + 4 + (cursor - first) * step, y + 14, 0xFFD0D0D0);
     }
 
     public void a(int mouseX, int mouseY, float partialTicks) {
@@ -136,9 +166,8 @@ public final class BedwarsTabConfigScreen extends axu {
         a(q, HINTS[page], l / 2, statusY + 12, 0xAAAAAA);
         super.a(mouseX, mouseY, partialTicks);
         for (int which = 0; which < fields.length; which++) {
-            fields[which].g();
-            if (page != KEYS) q.a(fieldLabels[which], (float) left, (float) (fieldY(which) + 5), 0xE0E0E0);
-            else if (fields[which].b().isEmpty()) q.a(fieldLabels[which], (float) (fieldX(which) + (fields[which].m() ? 12 : 4)), (float) (fieldY(which) + 5), 0xA0A0A0);
+            if (page == KEYS) drawKey(which); else fields[which].g();
+            q.a(fieldLabels[which], (float) left, (float) (fieldY(which) + 5), 0xE0E0E0);
         }
     }
     protected void a(avs button) {
@@ -202,7 +231,7 @@ public final class BedwarsTabConfigScreen extends axu {
             : text.matches("[0-9]{1,4}([.][0-9]{1,2})?") && Double.parseDouble(text) <= 1000;
     }
     /** Normal colour for a value that will be saved, red for one that will not. */
-    private void color(int which, boolean good) { fields[which].g(good ? VALID : INVALID); }
+    private void color(int which, boolean good) { refused[which] = !good; fields[which].g(good ? VALID : INVALID); }
     /** Saves a field; an invalid value is not saved and stays, in red, for correcting. */
     private boolean commit(int which) {
         String typed = fields[which].b();
@@ -211,7 +240,7 @@ public final class BedwarsTabConfigScreen extends axu {
             String label = Bridge.credential(which, typed);
             color(which, label != null);
             if (label == null) return false;
-            fieldLabels[which] = label; fields[which].a(""); // never keep a key visible after saving
+            keyLabel(which, label); fields[which].a(""); // never keep a key visible after saving
             return true;
         }
         String saved = Bridge.alert(which, typed);

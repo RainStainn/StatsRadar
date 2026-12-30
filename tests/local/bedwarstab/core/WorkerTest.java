@@ -138,7 +138,7 @@ public class WorkerTest {
             check(service.tableCells(FIRST, column)[0].equals("§cU:AUTH"), "rejected key is named");
             check(service.saveCredential(1, "https://example.org/no-key") != null && service.saveCredential(2, "two words") != null, "invalid credentials refused");
             check(service.saveCredential(2, "https://xadia.club/cubelify?key=new-x&id={{id}}") == null && DisplaySettings.read(root).getProperty("xadiaKey").equals("new-x"), "key taken out of a ready-made URL");
-            check(service.credentialLabel(2).contains("✓") && !service.credentialLabel(2).contains("new-x"), "label never contains the key");
+            check(service.credentialLabel(2).equals("Xadia key\t5"), "label tells only the length of the key");
             check(service.saveCredential(2, "-") == null && !DisplaySettings.read(root).containsKey("xadiaKey"), "key removed");
             service.pump(); check(service.listLabel(1).contains("no key"), "label without key");
         }

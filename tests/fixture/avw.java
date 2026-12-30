@@ -9,6 +9,7 @@ public class avw {
     public String b() { return text; }
     public void a(String value) { text = value.length() > max ? value.substring(0, max) : value; }
     public void b(boolean value) { focused = value; }
+    public int i() { return text.length(); }
     public boolean m() { return focused; }
     public void f(int value) { max = value; }
     public void g(int value) { color = value; }
