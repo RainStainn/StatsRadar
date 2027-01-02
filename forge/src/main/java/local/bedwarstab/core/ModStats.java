@@ -74,6 +74,7 @@ public final class ModStats implements AutoCloseable {
     public static int listCount() { return StatsService.listCount(); }
     public String listLabel(int index) { return service.listLabel(index); }
     public void toggleList(int index) throws IOException { service.toggleList(index); }
+    public static void enterHypixelKey(java.util.Properties settings, String value) { KeyReminder.enter(settings, value, System.currentTimeMillis()); }
     public static int credentialCount() { return StatsService.credentialCount(); }
     public String credentialLabel(int which) { return service.credentialLabel(which); }
     /** The problem with the input, or null when it was saved. */

@@ -35,6 +35,7 @@ You only need the installer from Releases. The folders here contain source code,
 - **`/srnote <player> <note>`** saves your own note about a player, only on your PC. It appears in your chat when you meet them again; `-` as the note removes it.
 - **`/sradd <player> <reason>`** adds a player to the Stain blacklist, for example `/sradd Player1 cheating`. Only works with the key of a Stain moderator.
 - A **reminder** in chat about two hours before your 24-hour Hypixel key ends, and when Hypixel rejects it.
+- **`/apikeycheck`** shows how long your Hypixel key should still work, counted from when you entered it.
 - **`/srhelp`** lists all StatsRadar commands in your chat.
 - Masked API key fields; keys can be changed while you play.
 - **Inject** and **Deactivate** for a prepared game session.

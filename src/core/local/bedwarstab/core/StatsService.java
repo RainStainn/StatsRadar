@@ -661,7 +661,10 @@ public final class StatsService implements AutoCloseable {
         boolean remove = input.trim().equals("-");
         String value = remove ? "" : Blacklists.normalize(input);
         if (value == null) return (provider == null ? "Hypixel" : provider.title) + ": this is not a valid key";
-        DisplaySettings.update(settingsRoot, p -> { if (remove) p.remove(setting); else p.setProperty(setting, value); });
+        DisplaySettings.update(settingsRoot, p -> {
+            if (provider == null) KeyReminder.enter(p, value, clock.getAsLong());
+            else if (remove) p.remove(setting); else p.setProperty(setting, value);
+        });
         return null;
     }
     /** Status line after saving; a blacklist key has no visible effect while its column is off. */
@@ -710,6 +713,11 @@ public final class StatsService implements AutoCloseable {
     synchronized String keyNotice() {
         if (keyReminder == null) keyReminder = new KeyReminder(settingsRoot);
         return keyReminder.poll(hypixelKey, hypixel.invalidKey, clock.getAsLong());
+    }
+    /** Chat lines for /apikeycheck. */
+    synchronized List<String> keyLines() {
+        if (keyReminder == null) keyReminder = new KeyReminder(settingsRoot);
+        return keyReminder.check(hypixelKey, hypixel.invalidKey, clock.getAsLong());
     }
     // ---------- order of the Tab columns ----------
     private volatile List<String> columnOrder = ColumnOrder.DEFAULT;
@@ -804,7 +812,7 @@ public final class StatsService implements AutoCloseable {
             }
             conn.setConnectTimeout(5000); conn.setReadTimeout(5000); conn.setInstanceFollowRedirects(false);
             if (!header.isEmpty()) conn.setRequestProperty(header, key);
-            conn.setRequestProperty("User-Agent", "StatsRadar/1.2.2");
+            conn.setRequestProperty("User-Agent", "StatsRadar/1.3.0");
             conn.setRequestProperty("Accept", "application/json");
             if (json != null) {
                 byte[] body = json.getBytes(StandardCharsets.UTF_8);

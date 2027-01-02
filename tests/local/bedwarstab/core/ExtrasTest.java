@@ -48,7 +48,7 @@ public class ExtrasTest {
             StatsLookup lookup = new StatsLookup(service); String typed = "/SrHelp";
             check("".equals(StatsLookup.nameIn(typed)) && StatsLookup.nameIn("/srhelper") == null, "/srhelp is recognized");
             lookup.start(StatsLookup.commandIn(typed), "", null, "§f"); String help = String.join("\n", lookup.poll());
-            for (String command : new String[]{"/config", StatsLookup.STATS, StatsLookup.CHECK, StatsLookup.NOTE, StatsLookup.ADD, StatsLookup.HELP}) check(help.contains("§f" + command), "help names " + command);
+            for (String command : new String[]{"/config", StatsLookup.STATS, StatsLookup.CHECK, StatsLookup.NOTE, StatsLookup.ADD, StatsLookup.KEY, StatsLookup.HELP}) check(help.contains("§f" + command), "help names " + command);
             check(!help.contains("Usage"), "no usage error");
         }
 
@@ -67,6 +67,7 @@ public class ExtrasTest {
         check(reminder.poll("new" + key, false, start + 25 * hour) == null && reminder.poll("new" + key, false, start + 47 * hour) != null, "a new key counts from the start");
         check(new KeyReminder(root).poll("lasting", false, start) == null && new KeyReminder(root).poll("lasting", false, start + 900 * hour) == null, "a permanent key is not announced as ending");
 
+        keyCheck(root);
         DisplaySettings only = new DisplaySettings(EnumSet.of(DisplaySettings.Category.WINSTREAK));
         String json = "{\"success\":true,\"player\":{\"stats\":{\"Bedwars\":{\"winstreak\":12,\"eight_two_winstreak\":0}}}}";
         check(plain(StatsService.parseBedwars(json, "overall", only)).equals("12 WS") && plain(StatsService.parseBedwars(json, "eight_two", only)).equals("0 WS"), "winstreak per mode");
@@ -107,6 +108,34 @@ public class ExtrasTest {
             check(plain(service.tableCells(lobby.get(7), column)[0]).equals("S:?"), "answers for other players are refused");
         }
     }
+    /** /apikeycheck counts from when the key was entered, even when the game starts hours later. */
+    private static void keyCheck(Path base) throws Exception {
+        Path root = Files.createTempDirectory(base, "keycheck-"); long minute = 60000, hour = 60 * minute; long[] now = {1000000000000L}; int[] code = {200};
+        StatsService.Transport transport = (url, header, key) -> new StatsService.Reply(code[0], "{\"success\":true,\"player\":null}", "", "", "");
+        try (StatsService service = new StatsService(root, transport, () -> now[0], false)) {
+            StatsLookup lookup = new StatsLookup(service);
+            check("".equals(StatsLookup.nameIn("/ApiKeyCheck")) && StatsLookup.nameIn("/apikeychecks") == null, "/apikeycheck is recognized");
+            check(keyText(lookup).contains("none entered"), "no key");
+            service.saveCredential(0, "first-key");
+            check(Long.toString(now[0]).equals(DisplaySettings.read(root).getProperty(KeyReminder.ENTERED)), "time saved with the key");
+        }
+        now[0] += 10 * hour + 40 * minute; // the game starts later
+        try (StatsService service = new StatsService(root, transport, () -> now[0], false)) {
+            StatsLookup lookup = new StatsLookup(service); String text = keyText(lookup);
+            check(text.contains("about 13 h 20 min left (entered 10 h 40 min ago)") && !text.contains("first-key"), text);
+            service.saveCredential(0, "first-key"); check(keyText(lookup).contains("13 h 20 min left"), "the same key again does not start a new day");
+            now[0] += 14 * hour; text = keyText(lookup); check(text.contains("should have ended 40 min ago") && text.contains("not rejected"), text);
+            code[0] = 403; UUID player = UUID.fromString("10000000-0000-4000-8000-000000000009");
+            service.tableCells(player, List.of(DisplaySettings.Category.FKDR)); service.pump();
+            check(keyText(lookup).contains("rejected by Hypixel"), "rejected key: " + keyText(lookup));
+        }
+        Properties settings = DisplaySettings.read(root); KeyReminder.enter(settings, "second-key", now[0]); DisplaySettings.write(root, settings);
+        try (StatsService service = new StatsService(root, transport, () -> now[0], false)) {
+            check(keyText(new StatsLookup(service)).contains("about 24 h 0 min left"), "a new key starts again");
+            service.saveCredential(0, "-"); check(!DisplaySettings.read(root).containsKey("hypixelKey") && !DisplaySettings.read(root).containsKey(KeyReminder.ENTERED), "removed together");
+        }
+    }
+    private static String keyText(StatsLookup lookup) { lookup.start(StatsLookup.KEY, "", null, "§f"); return plain(String.join(" | ", lookup.poll())); }
     /** /sradd sends one player once; only a moderator key works, and a refusal does not stop the normal lookups. */
     private static void add(Path base) throws Exception {
         UUID player = UUID.fromString("10000000-0000-4000-8000-000000000007");

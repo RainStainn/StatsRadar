@@ -58,6 +58,10 @@ pub fn timestamp() -> String {
     format!("written by StatsRadar at {secs}")
 }
 
+fn millis() -> u128 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
+}
+
 /// What the app window shows and edits.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct AppSettings {
@@ -110,6 +114,10 @@ pub fn save(dir: &Path, settings: &AppSettings) -> Result<(), String> {
         ("stainKey", key("Stain", &settings.stain)?),
     ];
     update(dir, |p| {
+        // When the key was entered, for /apikeycheck and the reminder in the game (KeyReminder.java).
+        if p.get_or("hypixelKey", "").trim() != hypixel {
+            if hypixel.is_empty() { p.remove("hypixelKeySince"); } else { p.set("hypixelKeySince", &millis().to_string()); }
+        }
         p.set("hypixelKey", &hypixel);
         for (name, value) in &lists { p.set(name, value); }
         // Retired lists; all but the first only existed in test builds.
@@ -149,6 +157,27 @@ mod tests {
         assert_eq!(p.get("hypixelKey"), Some("key-1"));
         assert_eq!(p.get("hypixelAliases"), Some("free.stopthelag.lol"));
         assert_eq!(p.get("seraphKey"), None);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn time_of_a_new_hypixel_key_is_kept() {
+        let dir = temp_dir();
+        let since = |dir: &Path| read(dir).unwrap().get("hypixelKeySince").map(str::to_string);
+        let mut s = AppSettings { hypixel: "key-1".into(), mode: "overall".into(), ..AppSettings::default() };
+        let before = millis();
+        save(&dir, &s).unwrap();
+        let first: u128 = since(&dir).unwrap().parse().unwrap();
+        assert!(first >= before && first <= millis());
+        set(&dir, "hypixelKeySince", "5").unwrap();
+        save(&dir, &s).unwrap(); // other settings saved, same key
+        assert_eq!(since(&dir).as_deref(), Some("5"));
+        s.hypixel = "key-2".into();
+        save(&dir, &s).unwrap();
+        assert!(since(&dir).unwrap().parse::<u128>().unwrap() >= before);
+        s.hypixel.clear();
+        save(&dir, &s).unwrap();
+        assert_eq!(since(&dir), None);
         fs::remove_dir_all(dir).ok();
     }
 

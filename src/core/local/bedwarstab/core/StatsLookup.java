@@ -9,10 +9,10 @@ import java.util.regex.Pattern;
  * the game thread and never wait; the name lookup runs in the background. Java 8 compatible: shared with the Forge mod.
  */
 final class StatsLookup {
-    static final String STATS = "/statsbw", CHECK = "/check", NOTE = "/srnote", ADD = "/sradd", HELP = "/srhelp";
+    static final String STATS = "/statsbw", CHECK = "/check", NOTE = "/srnote", ADD = "/sradd", KEY = "/apikeycheck", HELP = "/srhelp";
     private static final String[] HELP_LINES = {"/config §7– settings, columns, blacklists and API keys", "/statsbw <player> §7– Bed Wars stats and blacklist tags",
         "/check <player> §7– what each blacklist says about a player", "/srnote <player> <note> §7– your own note; §f-§7 removes it, without a note it is shown",
-        "/sradd <player> <reason> §7– add a player to the Stain blacklist (Stain moderators only)", "/srhelp §7– this list"};
+        "/sradd <player> <reason> §7– add a player to the Stain blacklist (Stain moderators only)", "/apikeycheck §7– how long your Hypixel key should still work", "/srhelp §7– this list"};
     static String usage(String command) { return StatsService.CHAT_PREFIX + "§7Usage: §f" + command + " <player name>" + (command.equals(NOTE) ? " <note> §7(- removes it)" : command.equals(ADD) ? " <reason>" : ""); }
     /** After this time the answer is shown with whatever has arrived. */
     static final long TIMEOUT_MILLIS = 15000;
@@ -33,7 +33,7 @@ final class StatsLookup {
     /** The command a chat text starts with, or null for another command or ordinary chat. */
     static String commandIn(String text) {
         String first = text == null ? "" : text.trim().split("\\s+")[0];
-        return first.equalsIgnoreCase(STATS) ? STATS : first.equalsIgnoreCase(CHECK) ? CHECK : first.equalsIgnoreCase(NOTE) ? NOTE : first.equalsIgnoreCase(ADD) ? ADD : first.equalsIgnoreCase(HELP) ? HELP : null;
+        return first.equalsIgnoreCase(STATS) ? STATS : first.equalsIgnoreCase(CHECK) ? CHECK : first.equalsIgnoreCase(NOTE) ? NOTE : first.equalsIgnoreCase(ADD) ? ADD : first.equalsIgnoreCase(KEY) ? KEY : first.equalsIgnoreCase(HELP) ? HELP : null;
     }
     /** The typed name, "" when it is missing or impossible, null when the text is another command or ordinary chat. */
     static String nameIn(String text) {
@@ -56,6 +56,7 @@ final class StatsLookup {
             for (String line : HELP_LINES) ready.add("§f" + line);
             return;
         }
+        if (command.equals(KEY)) { ready.addAll(service.keyLines()); return; }
         if (name == null || !NAME.matcher(name).matches()) { ready.add(usage(command)); return; }
         if (command.equals(ADD)) {
             note = note == null ? "" : note.replaceAll("§.?", "").replaceAll("\\s+", " ").trim();

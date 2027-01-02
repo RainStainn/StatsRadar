@@ -214,6 +214,9 @@ public class IntegrationTest {
         before = ave.A().q.d().messages.size(); ave.A().a((axu) chat); chat.submit("/sradd Player1", 28);
         for (int i = 0; i < 40 && ave.A().q.d().messages.size() == before; i++) { ave.A().s(); Thread.sleep(50); }
         if (chat.forwarded != 1 || !ave.A().q.d().messages.get(before).contains("Usage: §f/sradd")) throw new AssertionError("/sradd is not handled locally");
+        before = ave.A().q.d().messages.size(); ave.A().a((axu) chat); chat.submit("/apikeycheck", 28);
+        for (int i = 0; i < 40 && ave.A().q.d().messages.size() == before; i++) { ave.A().s(); Thread.sleep(50); }
+        if (chat.forwarded != 1 || !ave.A().q.d().messages.get(before).contains("Hypixel key: ")) throw new AssertionError("/apikeycheck is not handled locally");
         before = ave.A().q.d().messages.size(); ave.A().a((axu) chat); chat.submit("/srhelp", 28);
         for (int i = 0; i < 40 && ave.A().q.d().messages.size() == before; i++) { ave.A().s(); Thread.sleep(50); }
         if (chat.forwarded != 1 || !ave.A().q.d().messages.get(before).contains("Commands")) throw new AssertionError("/srhelp is not handled locally");

@@ -132,7 +132,7 @@ final class ModSettings {
 
     /** For players without the desktop app. The value is stored only in the local settings file. */
     void setKey(String property, String value) throws IOException {
-        DisplaySettings.update(root, p -> { if (value.isEmpty()) p.remove(property); else p.setProperty(property, value); });
+        DisplaySettings.update(root, p -> { if (property.equals("hypixelKey")) ModStats.enterHypixelKey(p, value); else if (value.isEmpty()) p.remove(property); else p.setProperty(property, value); });
     }
     void setMode(String mode) throws IOException {
         DisplaySettings.update(root, p -> p.setProperty("mode", mode));

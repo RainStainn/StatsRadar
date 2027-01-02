@@ -33,6 +33,7 @@ You can also use commands:
 
 | Command | What it does |
 |---|---|
+| `/apikeycheck` | show how long your Hypixel key should still work, counted from when you entered it |
 | `/srhelp` | list all commands in your chat |
 | `/config` | open the settings |
 | `/statsbw <player>` | show a player's Bed Wars stats and blacklist tags in your chat |
